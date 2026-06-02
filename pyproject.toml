@@ -1,0 +1,70 @@
+[project]
+name = "ferre-click"
+version = "0.1.0"
+description = "Sistema de gestion de ferreteria"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "uvicorn[standard]>=0.34",
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.30",
+    "aiosqlite>=0.20",
+    "alembic>=1.14",
+    "python-jose[cryptography]>=3.3",
+    "bcrypt>=4.0",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "httpx>=0.28",
+    "customtkinter>=5.2",
+    "python-multipart>=0.0.18",
+    "slowapi>=0.1",
+    "redis>=5.0",
+    "rq>=1.16",
+    "openai>=1.59.0",
+    "rapidfuzz>=3.6.1",
+    "scikit-learn>=1.5",
+    "openpyxl>=3.1.2",
+    "pandas>=2.2.0",
+    "pdfplumber>=0.11",
+    "pdf2image>=1.17",
+    "pytesseract>=0.3",
+    "fpdf2>=2.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["services*", "ui*"]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.25",
+    "pytest-cov>=6.0",
+    "ruff>=0.9",
+    "mypy>=1.14",
+    "pre-commit>=4.0",
+]
+
+[tool.ruff]
+target-version = "py313"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+ignore = ["N999"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+ignore_missing_imports = true
+disallow_untyped_defs = true
+disallow_any_unimported = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["services"]
+python_files = ["test_*.py"]

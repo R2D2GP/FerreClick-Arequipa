@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ferreclick_test
+          POSTGRES_USER: ferre
+          POSTGRES_PASSWORD: testpass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready -U ferre -d ferreclick_test
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Type check (mypy)
+        run: mypy services/auth/ services/catalog/ services/pos/ services/quoting/ scripts/ ui/
+
+      - name: Test (pytest) — core services
+        run: pytest services/auth/tests/ services/catalog/tests/ services/pos/tests/ services/quoting/tests/ --cov=services --cov-report=term-missing -v
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: ferreclick_test
+          DB_USER: ferre
+          DB_PASSWORD: testpass
+          JWT_SECRET_KEY: test-secret-key
+
+      - name: Test (pytest) — docs-reader
+        run: pytest services/docs-reader/tests/ -v
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: ferreclick_test
+          DB_USER: ferre
+          DB_PASSWORD: testpass
+          JWT_SECRET_KEY: test-secret-key
+
+      - name: Test (pytest) — docs-barcode
+        run: pytest services/docs-barcode/tests/ -v
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: ferreclick_test
+          DB_USER: ferre
+          DB_PASSWORD: testpass
+          JWT_SECRET_KEY: test-secret-key

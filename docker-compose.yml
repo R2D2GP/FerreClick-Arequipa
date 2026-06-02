@@ -1,0 +1,176 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-ferreclick}
+      POSTGRES_USER: ${DB_USER:-ferre}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-ferre} -d ${DB_NAME:-ferreclick}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    profiles: ["dev", "prod"]
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+    profiles: ["dev", "prod"]
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER:-ferre}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-ferre_minio_pass}
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 3s
+    profiles: ["dev", "prod"]
+
+  auth-service:
+    build:
+      context: ./services/auth
+      dockerfile: Dockerfile
+    ports:
+      - "8001:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+      REDIS_HOST: redis
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["dev"]
+
+  catalog-service:
+    build:
+      context: ./services/catalog
+      dockerfile: Dockerfile
+    ports:
+      - "8002:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+      REDIS_HOST: redis
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["dev"]
+
+  pos-service:
+    build:
+      context: ./services/pos
+      dockerfile: Dockerfile
+    ports:
+      - "8003:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+      REDIS_HOST: redis
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["dev"]
+
+  quoting-service:
+    build:
+      context: ./services/quoting
+      dockerfile: Dockerfile
+    ports:
+      - "8004:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+      REDIS_HOST: redis
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-in-production}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    profiles: ["dev"]
+
+  docs-reader-service:
+    build:
+      context: ./services/docs-reader
+      dockerfile: Dockerfile
+    ports:
+      - "8005:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["dev"]
+
+  docs-barcode-service:
+    build:
+      context: ./services/docs-barcode
+      dockerfile: Dockerfile
+    ports:
+      - "8006:8000"
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ferreclick}
+      DB_USER: ${DB_USER:-ferre}
+      DB_PASSWORD: ${DB_PASSWORD:-ferre_dev_pass}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: ["dev"]
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
