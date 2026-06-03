@@ -1,6 +1,7 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.auth.limiter import limiter
 from services.auth.repositories.user import UserRepository
 from services.auth.schemas.auth import (
     LoginRequest,
@@ -21,15 +22,30 @@ def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthServic
 
 
 @router.post("/register", response_model=UserResponse, status_code=201)
-async def register(req: RegisterRequest, service: AuthService = Depends(get_auth_service)):
+@limiter.limit("20/minute")
+async def register(
+    request: Request,
+    req: RegisterRequest,
+    service: AuthService = Depends(get_auth_service),
+):
     return await service.register(req)
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(req: LoginRequest, service: AuthService = Depends(get_auth_service)):
+@limiter.limit("20/minute")
+async def login(
+    request: Request,
+    req: LoginRequest,
+    service: AuthService = Depends(get_auth_service),
+):
     return await service.login(req)
 
 
 @router.post("/refresh", response_model=TokenResponse)
-async def refresh(req: RefreshRequest, service: AuthService = Depends(get_auth_service)):
+@limiter.limit("20/minute")
+async def refresh(
+    request: Request,
+    req: RefreshRequest,
+    service: AuthService = Depends(get_auth_service),
+):
     return await service.refresh(req.refresh_token)

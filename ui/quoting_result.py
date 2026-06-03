@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import threading
 from tkinter import filedialog
 
@@ -307,6 +308,7 @@ class QuotingResultFrame(ctk.CTkFrame):
             defaultextension=".xlsx",
             filetypes=[("Excel files", "*.xlsx")],
             initialfile=f"cotizacion_{self.quote_id}.xlsx",
+            initialdir=os.path.expanduser("~/Downloads"),
         )
         if filename:
             with open(filename, "wb") as f:

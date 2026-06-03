@@ -4,6 +4,21 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class ProductImportRow(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    PRODUCTO: str = Field(..., max_length=200)
+    MARCA: str | None = Field(None, max_length=200)
+    PRECIO: str | None = None
+    UNIDAD: str | None = Field(None, max_length=50)
+    CANTIDAD: str | None = None
+    CATEGORÍA: str | None = Field(None, max_length=200)
+    CÓDIGO: str | None = Field(None, max_length=100)
+    CANTIDAD_POR_BOLSITA: str | None = Field(None, alias="CANTIDAD POR BOLSITA")
+    CANTIDAD_POR_BOLSÓN: str | None = Field(None, alias="CANTIDAD POR BOLSÓN")
+    ID: str | None = None
+
+
 class ProductCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     brand: str | None = None

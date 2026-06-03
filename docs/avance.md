@@ -3,8 +3,8 @@
 ## Resumen general
 - **Inicio:** 26/05/2026
 - **Fase completada:** 0 — Fundación, 1 — Catálogo, 2 — POS Service, 3 — Notas de entrega, 4 — Documentos / PDFs
-- **Fase actual:** 4 (completada)
-- **Próxima fase:** 5 — Reportes Avanzados
+- **Fase actual:** 8 — Auth/Login (completada, todas las fases)
+- **Próxima fase:** —
 
 ---
 
@@ -1388,11 +1388,172 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 
 ---
 
+## [02/06/2026] Ajustes visuales — Catálogo (columnas reducidas)
+
+### Qué se hizo
+- **Eliminadas 4 columnas** de la tabla del catálogo: Marca, Stock, Categoría, Unidad — quedan solo Nombre, Precio, Código Barra, Acciones
+- **`actions_frame.grid(column=7)`** → `column=len(values)` — columna Acciones ahora dinámica
+
+### Archivos modificados
+- `ui/catalog_window.py` — COLUMNS reducido a 4, values reducido a 3, columna acciones dinámica
+
+### Verificación
+- Ruff: ✅ 0 errores
+
+---
+
+## [02/06/2026] Parser Notas de Entrega — multi-formato
+
+### Qué se corrigió
+- El parser `NotaExcelParser` solo aceptaba formato tab-separado (`12\tProducto`). Ahora soporta 4 formatos:
+  1. **Tab-separado** (`12\tCodo IPS`) — existente
+  2. **Pipe-separado** (`| 12 | Codo IPS |`) — nuevo (el formato del usuario)
+  3. **Número + espacio** (`12 Codo IPS`) — nuevo
+  4. **Solo nombre** (`Codo IPS`, cantidad=1) — nuevo fallback
+- Metadata (`*Fecha*:`, `*Señor(es)*:`) sigue siendo opcional — el parser la tolera automáticamente
+
+### Archivos modificados
+- `services/quoting/parsers/nota_excel.py` — refactor completo del loop de items: `_parse_item_line()` y `_make_item()` reemplazan el split único por 4 intentos en cascada
+
+### Verificación
+- Ruff: ✅ 0 errores
+- Tests nota_excel: ✅ 19/19 pass (todos los existentes + compatibilidad hacia atrás)
+
+---
+
+## [02/06/2026] Ajustes visuales — Catálogo (columnas)
+
+### Qué se corrigió
+- **Padding columna Acciones**: `actions_frame.grid(padx=(4,8))` → `padx=(10,2)` — los botones Editar/Eliminar ahora arrancan alineados con el texto "Acciones" del header (antes estaban 6px desplazados a la izquierda)
+- **`wraplength=180` eliminado**: las celdas de datos ahora ocupan todo el ancho disponible en la columna, sincronizadas visualmente con el header (antes texto cortado a 180px)
+
+### Archivos modificados
+- `ui/catalog_window.py` — líneas 246 y 250
+
+### Verificación
+- Ruff: ✅ 0 errores
+- Funcionalidad: sin cambios en lógica (CRUD, paginación, búsqueda, threading)
+
+---
+
+## [02/06/2026] Segmento 8 — Auth/Login (FINAL)
+
+### Qué se implementó
+- **Rate limiting** en endpoints auth (login, register, refresh) via slowapi — 20 req/minuto por IP
+- **Mensajes de error específicos** en UI Login: 401 → "Credenciales inválidas", 429 → "Demasiados intentos", ConnectError → "Error de conexión"
+- Variable `sc` capturada en closure para evitar F821 en lambda diferida
+
+### Archivos creados
+- `services/auth/limiter.py` — Módulo compartido `Limiter` (evita import circular entre main.py y routers/auth.py)
+
+### Archivos modificados
+- `services/auth/main.py` — `app.state.limiter` + `_rate_limit_exceeded_handler`
+- `services/auth/routers/auth.py` — `@limiter.limit("20/minute")` en 3 endpoints, `request: Request` como primer parámetro
+- `ui/login.py` — `import httpx`, captura específica de `HTTPStatusError` (401/429) y `ConnectError`
+
+### Decisiones técnicas
+- Límite de 20/minuto es seguro para tests (~6 llamadas login en toda la suite) pero previene brute force
+- `limiter.py` separado para evitar import circular
+- `get_remote_address` con fallback "127.0.0.1" funciona con ASGITransport en tests
+
+### Verificación
+- Ruff: ✅ 0 errores
+- Tests auth: ✅ 13/13 pass
+
+---
+
+## [02/06/2026] Initialdir Downloads + Icono + run_all.bat
+
+### Qué se implementó
+- **Export dialog — initialdir=Downloads**: `quoting_result.py` ahora abre el diálogo de guardado en `~/Downloads` (los otros 3 exportadores ya lo tenían)
+- **Icono personalizado ventana**: `ui/main.py` carga `image.ico` via `iconbitmap`
+- **Icono barra de tareas**: `SetCurrentProcessExplicitAppUserModelID("ferreclick.sistema.1")` — separa la app de `python.exe` en la barra de tareas, mostrando `image.ico` en vez del logo de Python
+- **run_all.bat silencioso**: los 6 servicios ahora corren en background (`start /B`) sin ventanas, con logs redirigidos a `logs/`. `taskkill` mata todos los `uvicorn.exe` al cerrar la GUI
+
+### Archivos modificados
+- `ui/quoting_result.py` — `import os` + `initialdir=os.path.expanduser("~/Downloads")`
+- `ui/main.py` — `iconbitmap("image.ico")` + `AppUserModelID` via ctypes
+- `run_all.bat` — `start /B`, logs, `taskkill` cleanup
+
+### Verificación
+- Ruff: ✅ 0 errores
+
+---
+
+## [03/06/2026] Column layout refactor + Fix PDF Reader (422, clear, original_filename, progress bar)
+
+### Qué se implementó
+
+**Catálogo — Column layout refactor:**
+- `COLUMNS` convertido a tripletas `(label, weight, minsize)`: Nombre `(1, 200)`, Precio `(0, 100)`, Código Barra `(0, 150)`, Acciones `(0, 170)`
+- `grid_columnconfigure` con `minsize` en header, rows_container y cada row_frame
+- Truncamiento de nombre de producto: `_get_nombre_max_chars()` estima caracteres según ancho real del contenedor (~45% ÷ 7px, min 15, max 80)
+- `wraplength=180` removido de labels de datos
+
+**Clientes — Column layout refactor:**
+- `COLUMNS` a tripletas: Nombre `(2, 150)`, RUC/DNI `(0, 130)`, Teléfono `(0, 120)`, Dirección `(1, 150)`, Acciones `(0, 170)`
+- Truncamiento para Nombre y Dirección con `_get_nombre_max_chars()` / `_get_direccion_max_chars()`
+- `wraplength=250` removido
+- Padding izquierdo de celdas: `padx=(10, 2)` → `(18, 2)`
+- Columna Acciones dinámica (`len(values)`)
+
+**PDF Reader — Fix error 422 al cargar documentos:**
+- Causa raíz: `get_docs()` pasaba `limit=0` al backend, pero el endpoint requiere `ge=1` (Segment 2). El 422 se disparaba al refrescar la tabla tras subir PDFs.
+- Fix: `get_docs(limit=0)` → `get_docs(limit=100)`
+- Archivo: `ui/client.py`
+
+**PDF Reader — Fix auto-limpieza en Exportar:**
+- Causa raíz: `clear_all_docs()` llamaba a `POST /api/v1/docs/clear` sin `?confirm=true`, el backend retornaba 400 y la excepción se silenciaba como "Auto-limpieza falló"
+- Fix: añadido `?confirm=true` a la URL
+- Archivo: `ui/client.py`
+
+**PDF Reader — Hard delete en Limpiar/Exportar:**
+- Causa raíz: el endpoint `/clear` solo hacía soft delete (`is_active = False`), los registros seguían en DB
+- Cambios:
+  - `repositories/document.py`: agregado `hard_delete_all()` que ejecuta `DELETE FROM documents WHERE is_active = 1`
+  - `routers/documents.py`: `/clear` ahora elimina PDFs físicos + `hard_delete_all()`
+- Test: 77/77 pasan
+
+**PDF Reader — Nombre original del documento:**
+- Causa raíz: el backend reemplazaba el filename original por UUID (path traversal prevention), el usuario veía UUIDs en la columna "Archivo"
+- Cambios:
+  - `models/document.py`: columna `original_filename: Mapped[str | None]`
+  - `main.py`: lifespan agrega columna vía `ALTER TABLE` si no existe
+  - `schemas/document.py`: campo `original_filename` en ambos response schemas
+  - `routers/documents.py`: endpoint acepta `original_filename: str = Form("")`, lo almacena y retorna
+  - `ui/client.py`: `upload_doc()` envía el nombre original como form-data extra
+  - `ui/pdf_reader.py`: columna "Archivo" muestra `original_filename` con fallback a `filename`
+  - DB: columna agregada a `ferreclick.db` vía `ALTER TABLE`
+
+**PDF Reader — Barra de progreso:**
+- `CTkProgressBar` agregada entre upload section y tabla (row 2, desplazando rows siguientes +1)
+- Upload: modo `determinate`, avanza `1/N` por cada archivo subido
+- Procesar / Exportar: modo `indeterminate` con animación
+- Se oculta al terminar cada operación
+- Archivo: `ui/pdf_reader.py`
+
+### Archivos modificados
+- `ui/catalog_window.py` — COLUMNS tripletas, truncamiento nombre
+- `ui/clients_frame.py` — COLUMNS tripletas, truncamiento nombre/dirección
+- `ui/client.py` — `get_docs(limit=100)`, `clear_all_docs(?confirm=true)`, `upload_doc(original_filename)`
+- `ui/pdf_reader.py` — original_filename en tabla, progress bar, grid row shift
+- `services/docs-reader/models/document.py` — columna original_filename
+- `services/docs-reader/schemas/document.py` — campo original_filename
+- `services/docs-reader/routers/documents.py` — Form param original_filename, hard delete en /clear
+- `services/docs-reader/repositories/document.py` — método hard_delete_all()
+- `services/docs-reader/main.py` — ALTER TABLE en lifespan
+
+### Verificación
+- Ruff: ✅ 0 errores (todos los módulos)
+- Tests: 77/77 pasan (docs-reader)
+
+---
+
 ## Estado actual del sistema
 
 - [x] Infraestructura Docker (PostgreSQL, Redis, MinIO)
 - [x] CI/CD (GitHub Actions: ruff → mypy → pytest)
-- [x] Auth Service (registro, login JWT, refresh token)
+- [x] Auth Service (registro, login JWT, refresh token, rate limiting)
 - [x] Catalog Service (CRUD productos, búsqueda, import Excel)
 - [x] UI Login + Dashboard + Catálogo CustomTkinter (frame-switching)
 - [x] Pre-commit hooks
@@ -1403,5 +1564,8 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 - [x] Fase 4 — Documentos / PDFs (incluye post-export cleanup)
 - [x] **Gestión de clientes — UI + importación masiva**
 - [x] **Código de Barra — Post-export cleanup (hard delete DB + PDF)**
-- [ ] Fase 5 — Reportes avanzados
-- [ ] Fase 6 — QA + Observabilidad + Deploy
+- [x] **Segmento 8 — Auth/Login: rate limiting + errores UI**
+- [x] **Column layout refactor — Catálogo y Clientes (tripletas weight/minsize, truncamiento)**
+- [x] **PDF Reader — Fix 422 (limit=0), fix auto-limpieza (?confirm=true), hard delete real, original_filename, barra de progreso**
+- [ ] Reportes avanzados
+- [ ] QA + Observabilidad + Deploy

@@ -1,8 +1,19 @@
+import ctypes
+import os
+
 import customtkinter as ctk
 
 from ui.client import ApiClient
 from ui.dashboard import DashboardFrame
 from ui.login import LoginFrame
+
+if os.name == "nt":
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "ferreclick.sistema.1"
+        )
+    except Exception:
+        pass
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -14,6 +25,7 @@ class App(ctk.CTk):
         self.title("Ferre Click — Sistema de Gestión")
         self.geometry("1280x820")
         self.resizable(False, False)
+        self.iconbitmap("image.ico")
         self.client = ApiClient()
         self.container = ctk.CTkFrame(self)
         self.container.pack(fill="both", expand=True)

@@ -37,18 +37,44 @@ class NotaExcelParser:
 
         items = []
         for line in items_text:
-            parts = line.split("\t", 1)
-            if len(parts) == 2:
-                qty_str, product = parts
-                qty_str = qty_str.strip()
-                product = product.strip()
-                try:
-                    qty = int(qty_str)
-                except ValueError:
-                    try:
-                        qty = float(qty_str)
-                    except ValueError:
-                        qty = 0
-                items.append({"cantidad": qty, "producto": product})
+            item = self._parse_item_line(line)
+            if item:
+                items.append(item)
 
         return {"items": items, "metadata": metadata}
+
+    def _parse_item_line(self, line: str) -> dict | None:
+        parts = line.split("\t", 1)
+        if len(parts) == 2:
+            return self._make_item(parts[0], parts[1])
+
+        pipe_parts = [p.strip() for p in line.split("|") if p.strip()]
+        if len(pipe_parts) >= 2:
+            try:
+                float(pipe_parts[0])
+                return self._make_item(pipe_parts[0], " | ".join(pipe_parts[1:]))
+            except ValueError:
+                pass
+
+        num_match = re.match(r"^(\d+(?:\.\d+)?)\s+(.+)$", line)
+        if num_match:
+            return self._make_item(num_match.group(1), num_match.group(2))
+
+        text = line.strip()
+        if text:
+            return self._make_item("1", text)
+
+        return None
+
+    @staticmethod
+    def _make_item(qty_str: str, product: str) -> dict:
+        qty_str = qty_str.strip()
+        product = product.strip()
+        try:
+            qty = int(qty_str)
+        except ValueError:
+            try:
+                qty = float(qty_str)
+            except ValueError:
+                qty = 0
+        return {"cantidad": qty, "producto": product}

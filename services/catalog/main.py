@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Import models so they register with Base.metadata before create_all
 from services.catalog.models.product import Product  # noqa: F401
 from services.catalog.routers.products import router as products_router
+from services.shared.config import settings
 from services.shared.database import Base, engine
 
 
@@ -25,7 +26,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

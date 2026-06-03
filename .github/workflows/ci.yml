@@ -39,6 +39,12 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
 
+      - name: Security lint (bandit)
+        run: bandit -c pyproject.toml -r services/
+
+      - name: Vulnerability audit (pip-audit)
+        run: pip-audit
+
       - name: Type check (mypy)
         run: mypy services/auth/ services/catalog/ services/pos/ services/quoting/ scripts/ ui/
 

@@ -126,7 +126,8 @@ async def test_upload_pdf_mock(client):
     # Should create the record even if extraction yields no items
     assert response.status_code == 201
     data = response.json()
-    assert data["filename"] == "invoice.pdf"
+    assert data["filename"].startswith("invoice_")
+    assert data["filename"].endswith(".pdf")
     assert data["status"] == "pending"
     assert "id" in data
 
@@ -151,7 +152,8 @@ async def test_upload_then_get(client):
     assert get_resp.status_code == 200
     data = get_resp.json()
     assert data["id"] == inv_id
-    assert data["filename"] == "test_invoice.pdf"
+    assert data["filename"].startswith("invoice_")
+    assert data["filename"].endswith(".pdf")
     assert data["status"] == "pending"
 
 

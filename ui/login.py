@@ -4,6 +4,7 @@ import threading
 from collections.abc import Callable
 
 import customtkinter as ctk
+import httpx
 
 from ui.client import ApiClient
 
@@ -82,8 +83,18 @@ class LoginFrame(ctk.CTkFrame):
         try:
             result = self.client.login(username, password)
             self.after(0, lambda: self.on_success(result))
-        except Exception:
+        except httpx.HTTPStatusError as e:
+            sc = e.response.status_code
+            if sc == 401:
+                self.after(0, lambda: self._show_error("Credenciales inválidas"))
+            elif sc == 429:
+                self.after(0, lambda: self._show_error("Demasiados intentos. Espere un minuto."))
+            else:
+                self.after(0, lambda s=sc: self._show_error(f"Error del servidor ({s})"))
+        except httpx.ConnectError:
             self.after(0, lambda: self._show_error("Error de conexión"))
+        except Exception:
+            self.after(0, lambda: self._show_error("Error inesperado"))
 
     def _set_loading(self, loading: bool):
         if loading:

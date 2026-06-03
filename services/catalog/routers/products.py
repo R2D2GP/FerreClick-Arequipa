@@ -1,11 +1,12 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from services.catalog.repositories.product import ProductRepository
 from services.catalog.schemas.product import (
     ProductCreate,
+    ProductImportRow,
     ProductList,
     ProductResponse,
     ProductUpdate,
@@ -23,8 +24,8 @@ def get_product_service() -> ProductService:
 @router.get("/search", response_model=ProductList)
 async def search_products(
     q: str,
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     session: AsyncSession = Depends(get_session),
     service: ProductService = Depends(get_product_service),
 ):
@@ -34,8 +35,8 @@ async def search_products(
 
 @router.get("", response_model=ProductList)
 async def list_products(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     category: str | None = None,
     source: str | None = None,
     session: AsyncSession = Depends(get_session),
@@ -76,12 +77,13 @@ async def create_product(
 
 @router.post("/import", status_code=status.HTTP_201_CREATED)
 async def import_products(
-    rows: list[dict],
+    rows: list[ProductImportRow],
     session: AsyncSession = Depends(get_session),
     service: ProductService = Depends(get_product_service),
 ):
     """Import products from Excel data rows. Skips duplicates based on legacy_id."""
-    count = await service.import_from_excel(session, rows)
+    dict_rows = [row.model_dump(by_alias=True) for row in rows]
+    count = await service.import_from_excel(session, dict_rows)
     return {"imported": count}
 
 

@@ -3,7 +3,9 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
+from ..shared.config import settings
 from ..shared.database import Base, engine
 
 # Import models so they register with Base.metadata before create_all
@@ -21,6 +23,13 @@ async def lifespan(app: FastAPI):
     # Create tables on startup
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        # Add original_filename column if missing (existing DBs)
+        try:
+            await conn.execute(
+                text("ALTER TABLE documents ADD COLUMN original_filename VARCHAR(255)")
+            )
+        except Exception:
+            pass
     yield
     await engine.dispose()
 
@@ -34,7 +43,7 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

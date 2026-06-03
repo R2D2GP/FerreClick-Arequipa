@@ -10,14 +10,10 @@ from ui.product_form import ProductForm
 PAGE_SIZE = 20
 
 COLUMNS = [
-    ("Nombre", 3),
-    ("Marca", 2),
-    ("Precio", 1),
-    ("Stock", 1),
-    ("Categoría", 2),
-    ("Código Barra", 2),
-    ("Unidad", 1),
-    ("Acciones", 2),
+    ("Nombre", 1, 200),
+    ("Precio", 0, 100),
+    ("Código Barra", 0, 150),
+    ("Acciones", 0, 170),
 ]
 
 
@@ -103,8 +99,8 @@ class CatalogFrame(ctk.CTkFrame):
 
         header = ctk.CTkFrame(table_frame, fg_color="#333333", corner_radius=0)
         header.grid(row=0, column=0, sticky="ew")
-        for col_idx, (label, weight) in enumerate(COLUMNS):
-            header.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (label, weight, minsize) in enumerate(COLUMNS):
+            header.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
             ctk.CTkLabel(
                 header,
                 text=label,
@@ -119,8 +115,8 @@ class CatalogFrame(ctk.CTkFrame):
             table_frame, fg_color="transparent", corner_radius=0
         )
         self.rows_container.grid(row=1, column=0, sticky="nsew", pady=(1, 0))
-        for col_idx, (_, weight) in enumerate(COLUMNS):
-            self.rows_container.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (_, weight, minsize) in enumerate(COLUMNS):
+            self.rows_container.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
 
     def _create_pagination(self):
         pag_frame = ctk.CTkFrame(self, corner_radius=14, fg_color="#2b2b2b")
@@ -214,23 +210,29 @@ class CatalogFrame(ctk.CTkFrame):
         )
         self._set_loading(False)
 
+    def _get_nombre_max_chars(self) -> int:
+        col_width = self.rows_container.winfo_width()
+        # Nombre column gets ~40-50% of space; avg char ~7px
+        estimated = max(15, int((col_width * 0.45) / 7))
+        return min(estimated, 80)
+
     def _create_product_row(self, idx: int, prod: dict):
         bg = "#1e1e1e" if idx % 2 == 0 else "#252525"
         row_frame = ctk.CTkFrame(
             self.rows_container, fg_color=bg, corner_radius=0, height=38
         )
         row_frame.grid(row=idx, column=0, columnspan=len(COLUMNS), sticky="ew", pady=0)
-        for col_idx, (_, weight) in enumerate(COLUMNS):
-            row_frame.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (_, weight, minsize) in enumerate(COLUMNS):
+            row_frame.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
+
+        name = prod.get("name", "")
+        max_chars = self._get_nombre_max_chars()
+        nombre = name[:max_chars] + "..." if len(name) > max_chars else name
 
         values = [
-            prod.get("name", ""),
-            prod.get("brand", ""),
+            nombre,
             f"S/ {prod.get('price', 0):.2f}",
-            str(prod.get("stock", 0)),
-            prod.get("category", ""),
             prod.get("barcode", ""),
-            prod.get("unit", ""),
         ]
 
         for col_idx, val in enumerate(values):
@@ -243,11 +245,10 @@ class CatalogFrame(ctk.CTkFrame):
                 padx=6,
                 pady=4,
                 anchor="w",
-                wraplength=180,
             ).grid(row=0, column=col_idx, padx=(10, 2), pady=4, sticky="w")
 
         actions_frame = ctk.CTkFrame(row_frame, fg_color=bg, corner_radius=0)
-        actions_frame.grid(row=0, column=7, padx=(4, 8), pady=4, sticky="w")
+        actions_frame.grid(row=0, column=len(values), padx=(10, 2), pady=4, sticky="w")
         actions_frame.grid_columnconfigure((0, 1), weight=1)
 
         prod_id = prod.get("id", prod.get("ID", 0))

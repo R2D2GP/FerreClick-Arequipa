@@ -2,7 +2,7 @@ import re
 import uuid
 from collections import defaultdict
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.document import Document
@@ -169,6 +169,12 @@ class DocumentRepository:
         stmt = select(Document).where(Document.is_active).order_by(Document.created_at.desc())
         result = await session.execute(stmt)
         return list(result.scalars().all())
+
+    async def hard_delete_all(self, session: AsyncSession) -> int:
+        stmt = delete(Document).where(Document.is_active)
+        result = await session.execute(stmt)
+        await session.commit()
+        return result.rowcount
 
     async def soft_delete(
         self, session: AsyncSession, doc_id: uuid.UUID

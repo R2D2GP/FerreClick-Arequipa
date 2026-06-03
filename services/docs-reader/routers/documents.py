@@ -3,7 +3,7 @@ import re
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 ALLOWED_EXTENSIONS = {".pdf"}
+MAX_FILE_SIZE = 50 * 1024 * 1024  # 50 MB
 
 
 def get_document_repository() -> DocumentRepository:
@@ -46,6 +47,7 @@ def get_vendor_repository() -> VendorRepository:
 @router.post("/upload", response_model=DocumentUploadResponse, status_code=status.HTTP_201_CREATED)
 async def upload_document(
     file: UploadFile = File(...),
+    original_filename: str = Form(""),
     session: AsyncSession = Depends(get_session),
     repository: DocumentRepository = Depends(get_document_repository),
     extractor: PDFExtractor = Depends(get_extractor),
@@ -64,12 +66,21 @@ async def upload_document(
             detail=f"Invalid file type '{ext}'. Only PDF files are allowed.",
         )
 
-    # Ensure filename is safe
-    safe_filename = file.filename or f"document_{uuid.uuid4().hex}.pdf"
+    # Ignore original filename — use UUID to prevent path traversal
+    safe_filename = f"document_{uuid.uuid4().hex}.pdf"
     filepath = UPLOAD_DIR / safe_filename
 
-    # Save uploaded file
+    # Read content before saving for validation
     content = await file.read()
+
+    # Validate file size
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File too large (max 50 MB)")
+
+    # Validate PDF magic bytes
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="File is not a valid PDF")
+
     filepath.write_bytes(content)
 
     # Load vendor mappings and run extractor
@@ -80,6 +91,7 @@ async def upload_document(
     # duplicate detection and validate extraction quality
     doc_data = {
         "filename": safe_filename,
+        "original_filename": original_filename or file.filename or "",
         "filepath": str(filepath),
         "extracted_text": extracted["extracted_text"],
         "vendor": extracted["vendor"],
@@ -96,6 +108,7 @@ async def upload_document(
     return DocumentUploadResponse(
         id=document.id,
         filename=document.filename,
+        original_filename=document.original_filename or "",
         status=document.status,
     )
 
@@ -176,8 +189,8 @@ async def process_documents(
 
 @router.get("", response_model=DocumentListResponse)
 async def list_documents(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     session: AsyncSession = Depends(get_session),
     repository: DocumentRepository = Depends(get_document_repository),
 ):
@@ -275,24 +288,26 @@ async def export_documents(
 
 @router.post("/clear")
 async def clear_all_documents(
+    confirm: bool = Query(False),
     session: AsyncSession = Depends(get_session),
     repository: DocumentRepository = Depends(get_document_repository),
 ):
     """Delete all active documents: remove DB records and physical PDFs."""
+    if not confirm:
+        raise HTTPException(
+            status_code=400,
+            detail="Confirmation required: set ?confirm=true to proceed",
+        )
     docs = await repository.get_all_active(session)
 
-    deleted_count = 0
     for doc in docs:
-        doc.is_active = False
-        session.add(doc)
         try:
             if doc.filepath and os.path.exists(doc.filepath):
                 os.remove(doc.filepath)
         except OSError:
             pass
-        deleted_count += 1
 
-    await session.commit()
+    deleted_count = await repository.hard_delete_all(session)
     return {"message": f"Se eliminaron {deleted_count} documento(s) y sus archivos PDF"}
 
 

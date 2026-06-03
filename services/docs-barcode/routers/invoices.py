@@ -2,7 +2,7 @@ import os
 import uuid
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -25,6 +25,7 @@ UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 ALLOWED_EXTENSIONS = {".pdf"}
+MAX_FILE_SIZE = 50 * 1024 * 1024  # 50 MB
 
 
 def get_invoice_repository() -> InvoiceRepository:
@@ -92,16 +93,25 @@ async def upload_invoice(
     ext = os.path.splitext(file.filename or "")[1].lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Invalid file type '{ext}'. Only PDF files are allowed.",
         )
 
-    # Ensure filename is safe
-    safe_filename = file.filename or f"invoice_{uuid.uuid4().hex}.pdf"
+    # Ignore original filename — use UUID to prevent path traversal
+    safe_filename = f"invoice_{uuid.uuid4().hex}.pdf"
     filepath = UPLOAD_DIR / safe_filename
 
-    # Save uploaded file
+    # Read content before saving for validation
     content = await file.read()
+
+    # Validate file size
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="File too large (max 50 MB)")
+
+    # Validate PDF magic bytes
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=422, detail="File is not a valid PDF")
+
     filepath.write_bytes(content)
 
     # Run extractor
@@ -109,7 +119,7 @@ async def upload_invoice(
         extracted_items = extractor.process_invoice(str(filepath))
     except Exception as e:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Failed to extract data from PDF: {e}",
         )
 
@@ -240,8 +250,8 @@ async def process_all_invoices(
 
 @router.get("", response_model=InvoiceListResponse)
 async def list_invoices(
-    skip: int = 0,
-    limit: int = 100,
+    skip: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=500),
     session: AsyncSession = Depends(get_session),
     repository: InvoiceRepository = Depends(get_invoice_repository),
 ):

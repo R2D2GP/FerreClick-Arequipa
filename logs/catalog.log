@@ -1,0 +1,8 @@
+INFO:     Started server process [3656]
+INFO:     Waiting for application startup.
+2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("products")
+2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:08,728 INFO sqlalchemy.engine.Engine COMMIT
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8002 (Press CTRL+C to quit)

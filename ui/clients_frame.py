@@ -9,11 +9,11 @@ from ui.client import ApiClient
 PAGE_SIZE = 25
 
 COLUMNS = [
-    ("Nombre", 3),
-    ("RUC / DNI", 2),
-    ("Teléfono", 2),
-    ("Dirección", 3),
-    ("Acciones", 2),
+    ("Nombre", 2, 150),
+    ("RUC / DNI", 0, 130),
+    ("Teléfono", 0, 120),
+    ("Dirección", 1, 150),
+    ("Acciones", 0, 170),
 ]
 
 ACCENT = "#2E86C1"
@@ -101,8 +101,8 @@ class ClientsFrame(ctk.CTkFrame):
 
         header = ctk.CTkFrame(table_frame, fg_color="#333333", corner_radius=0)
         header.grid(row=0, column=0, sticky="ew")
-        for col_idx, (label, weight) in enumerate(COLUMNS):
-            header.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (label, weight, minsize) in enumerate(COLUMNS):
+            header.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
             ctk.CTkLabel(
                 header,
                 text=label,
@@ -117,8 +117,8 @@ class ClientsFrame(ctk.CTkFrame):
             table_frame, fg_color="transparent", corner_radius=0
         )
         self.rows_container.grid(row=1, column=0, sticky="nsew", pady=(1, 0))
-        for col_idx, (_, weight) in enumerate(COLUMNS):
-            self.rows_container.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (_, weight, minsize) in enumerate(COLUMNS):
+            self.rows_container.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
 
     def _create_pagination(self):
         pag_frame = ctk.CTkFrame(self, corner_radius=14, fg_color="#2b2b2b")
@@ -207,20 +207,40 @@ class ClientsFrame(ctk.CTkFrame):
         )
         self._set_loading(False)
 
+    def _get_nombre_max_chars(self) -> int:
+        col_width = self.rows_container.winfo_width()
+        # Nombre column gets ~50% of space; avg char ~7px
+        estimated = max(15, int((col_width * 0.50) / 7))
+        return min(estimated, 80)
+
+    def _get_direccion_max_chars(self) -> int:
+        col_width = self.rows_container.winfo_width()
+        # Dirección column gets ~35% of space; avg char ~7px
+        estimated = max(15, int((col_width * 0.35) / 7))
+        return min(estimated, 80)
+
     def _create_client_row(self, idx: int, cli: dict):
         bg = "#1e1e1e" if idx % 2 == 0 else "#252525"
         row_frame = ctk.CTkFrame(
             self.rows_container, fg_color=bg, corner_radius=0, height=38
         )
         row_frame.grid(row=idx, column=0, columnspan=len(COLUMNS), sticky="ew", pady=0)
-        for col_idx, (_, weight) in enumerate(COLUMNS):
-            row_frame.grid_columnconfigure(col_idx, weight=weight)
+        for col_idx, (_, weight, minsize) in enumerate(COLUMNS):
+            row_frame.grid_columnconfigure(col_idx, weight=weight, minsize=minsize)
+
+        name = cli.get("name", "")
+        max_nombre = self._get_nombre_max_chars()
+        nombre = name[:max_nombre] + "..." if len(name) > max_nombre else name
+
+        address = cli.get("address") or "—"
+        max_dir = self._get_direccion_max_chars()
+        direccion = address[:max_dir] + "..." if len(address) > max_dir else address
 
         values = [
-            cli.get("name", ""),
+            nombre,
             cli.get("document_id") or "—",
             cli.get("phone") or "—",
-            cli.get("address") or "—",
+            direccion,
         ]
 
         for col_idx, val in enumerate(values):
@@ -233,11 +253,10 @@ class ClientsFrame(ctk.CTkFrame):
                 padx=6,
                 pady=4,
                 anchor="w",
-                wraplength=250,
-            ).grid(row=0, column=col_idx, padx=(10, 2), pady=4, sticky="w")
+            ).grid(row=0, column=col_idx, padx=(18, 2), pady=4, sticky="w")
 
         actions_frame = ctk.CTkFrame(row_frame, fg_color=bg, corner_radius=0)
-        actions_frame.grid(row=0, column=4, padx=(4, 8), pady=4, sticky="w")
+        actions_frame.grid(row=0, column=len(values), padx=(4, 8), pady=4, sticky="w")
         actions_frame.grid_columnconfigure((0, 1), weight=1)
 
         client_id = cli.get("id")

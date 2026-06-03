@@ -40,15 +40,17 @@ class PDFReaderFrame(ctk.CTkFrame):
         self._row_widgets: list[dict] = []
         self._log_widgets: list[ctk.CTkFrame] = []
         self._export_enabled = False
+        self._progress_bar: ctk.CTkProgressBar | None = None
         self._setup_ui()
         self.app.protocol("WM_DELETE_WINDOW", self._on_close_window)
 
     def _setup_ui(self):
         self.grid_columnconfigure(0, weight=1)
-        self.grid_rowconfigure(2, weight=1)
+        self.grid_rowconfigure(3, weight=1)
 
         self._create_header()
         self._create_upload_section()
+        self._create_progress_bar()
         self._create_table_section()
         self._create_action_bar()
         self._create_log_section()
@@ -113,18 +115,54 @@ class PDFReaderFrame(ctk.CTkFrame):
         )
         self.upload_btn.grid(row=0, column=1, padx=(4, 16), pady=10)
 
+    def _create_progress_bar(self):
+        self._progress_frame = ctk.CTkFrame(self, fg_color="transparent", height=4)
+        self._progress_frame.grid(row=2, column=0, padx=20, pady=(0, 2), sticky="ew")
+        self._progress_frame.grid_columnconfigure(0, weight=1)
+        self._progress_bar = ctk.CTkProgressBar(
+            self._progress_frame, mode="determinate", height=4
+        )
+        self._progress_bar.grid(row=0, column=0, sticky="ew")
+        self._progress_bar.set(0)
+        self._progress_bar.grid_remove()
+
+    def _show_progress_determinate(self, value: float):
+        if self._progress_bar is None:
+            return
+        self._progress_bar.configure(mode="determinate")
+        self._progress_bar.grid()
+        self._progress_bar.set(value)
+        self.update_idletasks()
+
+    def _show_progress_indeterminate(self):
+        if self._progress_bar is None:
+            return
+        self._progress_bar.configure(mode="indeterminate")
+        self._progress_bar.grid()
+        try:
+            self._progress_bar.start()
+        except Exception:
+            pass
+        self.update_idletasks()
+
+    def _hide_progress(self):
+        if self._progress_bar is None:
+            return
+        self._progress_bar.stop()
+        self._progress_bar.grid_remove()
+
     def _create_table_section(self):
         self.table_container = ctk.CTkScrollableFrame(
             self, fg_color="transparent", corner_radius=0
         )
         self.table_container.grid(
-            row=2, column=0, padx=20, pady=(4, 4), sticky="nsew"
+            row=3, column=0, padx=20, pady=(4, 4), sticky="nsew"
         )
         self.table_container.grid_columnconfigure(0, weight=1)
 
     def _create_action_bar(self):
         bar = ctk.CTkFrame(self, corner_radius=14, fg_color="#2b2b2b")
-        bar.grid(row=3, column=0, padx=20, pady=(4, 6), sticky="ew")
+        bar.grid(row=4, column=0, padx=20, pady=(4, 6), sticky="ew")
         bar.grid_columnconfigure(0, weight=1)
 
         btn_frame = ctk.CTkFrame(bar, fg_color="transparent")
@@ -182,7 +220,7 @@ class PDFReaderFrame(ctk.CTkFrame):
             self, fg_color="#2b2b2b", corner_radius=14, height=120
         )
         self.log_container.grid(
-            row=4, column=0, padx=20, pady=(4, 4), sticky="ew"
+            row=5, column=0, padx=20, pady=(4, 4), sticky="ew"
         )
         self.log_container.grid_columnconfigure(0, weight=1)
 
@@ -195,7 +233,7 @@ class PDFReaderFrame(ctk.CTkFrame):
             font=("Segoe UI", 12),
             text_color="#8899AA",
         )
-        self.status_label.grid(row=5, column=0, pady=(0, 14))
+        self.status_label.grid(row=6, column=0, pady=(0, 14))
 
     # ── Log ──────────────────────────────────────────────────────────────
 
@@ -356,7 +394,7 @@ class PDFReaderFrame(ctk.CTkFrame):
 
         values = [
             str(idx),
-            doc.get("filename", "\u2014"),
+            doc.get("original_filename") or doc.get("filename", "\u2014"),
             doc.get("vendor", "\u2014"),
             doc.get("client_name", "\u2014"),
             total_str,
@@ -460,7 +498,9 @@ class PDFReaderFrame(ctk.CTkFrame):
         ).start()
 
     def _upload_thread(self, filepaths: tuple):
-        for filepath in filepaths:
+        total = len(filepaths)
+        self.after(0, lambda: self._show_progress_determinate(0))
+        for i, filepath in enumerate(filepaths):
             try:
                 result = self.client.upload_doc(filepath)
                 filename = result.get("filename", os.path.basename(filepath))
@@ -481,6 +521,8 @@ class PDFReaderFrame(ctk.CTkFrame):
                 self.after(
                     0, lambda msg=emsg: self._show_error(f"Error al cargar: {msg}")
                 )
+            self.after(0, lambda v=(i + 1) / total: self._show_progress_determinate(v))
+        self.after(0, self._hide_progress)
         self.after(0, self._load_docs)
         self.after(0, lambda: self._set_loading(False))
 
@@ -490,11 +532,13 @@ class PDFReaderFrame(ctk.CTkFrame):
         threading.Thread(target=self._process_all_thread, daemon=True).start()
 
     def _process_all_thread(self):
+        self.after(0, self._show_progress_indeterminate)
         try:
             result = self.client.process_docs()
             processed = result.get("processed_count", 0)
             errors = result.get("duplicate_count", 0)
             msg = f"Procesados: {processed}, Duplicados: {errors}"
+            self.after(0, self._hide_progress)
             self.after(
                 0,
                 lambda m=msg, p=processed, e=errors: self._on_process_done(
@@ -502,6 +546,7 @@ class PDFReaderFrame(ctk.CTkFrame):
                 ),
             )
         except Exception as exc:
+            self.after(0, self._hide_progress)
             emsg = str(exc)
             self.after(
                 0,
@@ -528,10 +573,12 @@ class PDFReaderFrame(ctk.CTkFrame):
         threading.Thread(target=self._export_thread, daemon=True).start()
 
     def _export_thread(self):
+        self.after(0, self._show_progress_indeterminate)
         try:
             data = self.client.export_docs()
             self.after(0, lambda d=data: self._save_export_file(d))
         except Exception as exc:
+            self.after(0, self._hide_progress)
             emsg = str(exc)
             self.after(
                 0,
@@ -542,6 +589,7 @@ class PDFReaderFrame(ctk.CTkFrame):
             self.after(0, lambda msg=emsg: self._show_error(f"Error al exportar: {msg}"))
 
     def _save_export_file(self, data: bytes):
+        self._hide_progress()
         filename = filedialog.asksaveasfilename(
             defaultextension=".xlsx",
             filetypes=[("Excel files", "*.xlsx")],
@@ -594,6 +642,7 @@ class PDFReaderFrame(ctk.CTkFrame):
             )
 
     def _on_clear(self):
+        self._hide_progress()
         try:
             result = self.client.clear_all_docs()
             msg = result.get("message", "Documentos eliminados")

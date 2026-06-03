@@ -1,9 +1,8 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from pydantic import BaseModel
 
 from services.pos.repositories.client import ClientRepository
 from services.pos.schemas.client import (
@@ -17,11 +16,11 @@ from services.shared.database import get_session
 
 
 class ClientImportRow(BaseModel):
-    legacy_id: str | None = None
-    name: str
-    address: str | None = None
-    phone: str | None = None
-    document_id: str | None = None
+    legacy_id: str | None = Field(None, max_length=50)
+    name: str = Field(..., max_length=200)
+    address: str | None = Field(None, max_length=300)
+    phone: str | None = Field(None, max_length=20)
+    document_id: str | None = Field(None, max_length=20)
 
 
 class ClientImportRequest(BaseModel):

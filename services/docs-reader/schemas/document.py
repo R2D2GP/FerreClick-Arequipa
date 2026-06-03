@@ -17,6 +17,7 @@ class DocumentUploadResponse(BaseModel):
 
     id: UUID
     filename: str
+    original_filename: str = ""
     status: str
 
     model_config = ConfigDict(from_attributes=True)
@@ -27,6 +28,7 @@ class DocumentResponse(BaseModel):
 
     id: UUID
     filename: str
+    original_filename: str | None = None
     vendor: str | None
     client_name: str | None
     total: float | None

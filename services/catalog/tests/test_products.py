@@ -520,24 +520,28 @@ async def test_reactivate_product(client):
 
 
 @pytest.mark.asyncio
-async def test_pagination_limit_zero(client):
-    """limit=0 returns empty items with correct total."""
-    await client.post("/api/v1/products", json={"name": "One"})
-    response = await client.get("/api/v1/products?skip=0&limit=0")
+async def test_pagination_limit_one(client):
+    """limit=1 returns one item."""
+    for i in range(3):
+        await client.post(
+            "/api/v1/products",
+            json={"name": f"Pagination One {i}"},
+        )
+    response = await client.get("/api/v1/products?skip=0&limit=1")
     assert response.status_code == 200
     data = response.json()
-    assert data["items"] == []
-    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["total"] >= 3
     assert data["page"] == 1
-    assert data["size"] == 0
+    assert data["size"] == 1
 
 
 @pytest.mark.asyncio
 async def test_pagination_negative_params(client):
-    """Negative skip/limit should not crash (treated gracefully)."""
+    """Negative skip/limit should return 422."""
     await client.post("/api/v1/products", json={"name": "Solo"})
     response = await client.get("/api/v1/products?skip=-1&limit=-5")
-    assert response.status_code == 200
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio
@@ -622,11 +626,10 @@ async def test_import_legacy_id_zero(client):
 
 @pytest.mark.asyncio
 async def test_import_no_producto_key(client):
-    """Row without PRODUCTO key should still be imported."""
+    """Row without PRODUCTO key should return 422."""
     rows = [{"PRECIO": "10.00"}]
     response = await client.post("/api/v1/products/import", json=rows)
-    assert response.status_code == 201
-    assert response.json()["imported"] == 1
+    assert response.status_code == 422
 
 
 @pytest.mark.asyncio

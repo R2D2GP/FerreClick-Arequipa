@@ -9,10 +9,12 @@ class ApiClient:
     def __init__(self, base_url: str = "http://localhost:8001"):
         self.base_url = base_url
         self.token: str | None = None
+        self._refresh_token: str | None = None
         self._client = httpx.Client(base_url=base_url, timeout=30)
 
     _CATALOG_URL = "http://localhost:8002"
     _POS_URL = "http://localhost:8003"
+    _REFRESH_PATH = "/api/v1/auth/refresh"
 
     def _headers(self) -> dict[str, str]:
         headers = {}
@@ -20,28 +22,39 @@ class ApiClient:
             headers["Authorization"] = f"Bearer {self.token}"
         return headers
 
-    def _get(self, path: str, **kwargs) -> Any:
-        r = self._client.get(path, headers=self._headers(), **kwargs)
+    def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
+        r = self._client.request(method, path, headers=self._headers(), **kwargs)
+
+        if r.status_code == 401 and self._refresh_token and path != self._REFRESH_PATH:
+            refresh_r = self._client.post(
+                self._REFRESH_PATH,
+                json={"refresh_token": self._refresh_token},
+            )
+            if refresh_r.is_success:
+                data = refresh_r.json()
+                self.token = data["access_token"]
+                r = self._client.request(method, path, headers=self._headers(), **kwargs)
+
+        if r.status_code == 422:
+            raise Exception(
+                "Datos inv\u00e1lidos enviados al servidor. "
+                "Revise los campos e intente nuevamente."
+            )
+
         r.raise_for_status()
-        return r.json()
+        return r
+
+    def _get(self, path: str, **kwargs) -> Any:
+        return self._send("GET", path, **kwargs).json()
 
     def _post(self, path: str, data: dict | None = None, **kwargs) -> Any:
-        r = self._client.post(path, json=data, headers=self._headers(), **kwargs)
-        r.raise_for_status()
-        return r.json()
+        return self._send("POST", path, json=data, **kwargs).json()
 
     def _put(self, path: str, data: dict | None = None, **kwargs) -> Any:
-        r = self._client.put(path, json=data, headers=self._headers(), **kwargs)
-        if r.status_code == 422:
-            detail = r.text
-            raise Exception(f"HTTP 422: {detail}")
-        r.raise_for_status()
-        return r.json()
+        return self._send("PUT", path, json=data, **kwargs).json()
 
     def _delete(self, path: str, **kwargs) -> Any:
-        r = self._client.delete(path, headers=self._headers(), **kwargs)
-        r.raise_for_status()
-        return r.json()
+        return self._send("DELETE", path, **kwargs).json()
 
     def login(self, username: str, password: str) -> dict[str, Any]:
         r = self._client.post(
@@ -51,6 +64,7 @@ class ApiClient:
         r.raise_for_status()
         data = r.json()
         self.token = data["access_token"]
+        self._refresh_token = data.get("refresh_token")
         return data
 
     def register(self, username: str, password: str, full_name: str) -> dict[str, Any]:
@@ -63,7 +77,7 @@ class ApiClient:
 
     def refresh_token(self, refresh_token: str) -> dict[str, Any]:
         r = self._client.post(
-            "/api/v1/auth/refresh",
+            self._REFRESH_PATH,
             json={"refresh_token": refresh_token},
         )
         r.raise_for_status()
@@ -168,11 +182,11 @@ class ApiClient:
         )
 
     def export_report_pdf(self, date_from: str, date_to: str) -> bytes:
-        r = self._client.get(
-            f"{self._POS_URL}/api/v1/movements/report/pdf?date_from={date_from}&date_to={date_to}",
-            headers=self._headers(),
+        r = self._send(
+            "GET",
+            f"{self._POS_URL}/api/v1/movements/report/pdf"
+            f"?date_from={date_from}&date_to={date_to}",
         )
-        r.raise_for_status()
         return r.content
 
     def get_movement_report(self, date_from: str, date_to: str) -> dict:
@@ -215,113 +229,77 @@ class ApiClient:
 
     def upload_doc(self, filepath: str) -> dict:
         import os
-        files = {"file": (os.path.basename(filepath), open(filepath, "rb"), "application/pdf")}
-        r = self._client.post(
+        fname = os.path.basename(filepath)
+        files = {"file": (fname, open(filepath, "rb"), "application/pdf")}
+        data = {"original_filename": fname}
+        r = self._send(
+            "POST",
             f"{self._DOCS_URL}/api/v1/docs/upload",
             files=files,
-            headers=self._headers(),
+            data=data,
             timeout=30,
         )
-        r.raise_for_status()
         return r.json()
 
     def process_docs(self) -> dict:
-        r = self._client.post(
-            f"{self._DOCS_URL}/api/v1/docs/process",
-            headers=self._headers(),
-            timeout=30,
-        )
-        r.raise_for_status()
+        r = self._send("POST", f"{self._DOCS_URL}/api/v1/docs/process", timeout=30)
         return r.json()
 
-    def get_docs(self, skip: int = 0, limit: int = 0) -> dict:
-        r = self._client.get(
+    def get_docs(self, skip: int = 0, limit: int = 100) -> dict:
+        r = self._send(
+            "GET",
             f"{self._DOCS_URL}/api/v1/docs?skip={skip}&limit={limit}",
-            headers=self._headers(),
             timeout=10,
         )
-        r.raise_for_status()
         return r.json()
 
     def get_doc(self, doc_id: str) -> dict:
-        r = self._client.get(
-            f"{self._DOCS_URL}/api/v1/docs/{doc_id}",
-            headers=self._headers(),
-            timeout=10,
-        )
-        r.raise_for_status()
+        r = self._send("GET", f"{self._DOCS_URL}/api/v1/docs/{doc_id}", timeout=10)
         return r.json()
 
     def delete_doc(self, doc_id: str) -> None:
-        r = self._client.delete(
-            f"{self._DOCS_URL}/api/v1/docs/{doc_id}",
-            headers=self._headers(),
-            timeout=10,
-        )
-        r.raise_for_status()
+        self._send("DELETE", f"{self._DOCS_URL}/api/v1/docs/{doc_id}", timeout=10)
 
     def clear_all_docs(self) -> dict:
-        r = self._client.post(
-            f"{self._DOCS_URL}/api/v1/docs/clear",
-            headers=self._headers(),
-            timeout=15,
-        )
-        r.raise_for_status()
+        r = self._send("POST", f"{self._DOCS_URL}/api/v1/docs/clear?confirm=true", timeout=15)
         return r.json()
 
     def export_docs(self) -> bytes:
-        r = self._client.get(
-            f"{self._DOCS_URL}/api/v1/docs/export",
-            headers=self._headers(),
-            timeout=15,
-        )
-        r.raise_for_status()
+        r = self._send("GET", f"{self._DOCS_URL}/api/v1/docs/export", timeout=15)
         return r.content
 
     # ── Vendor Mappings API (port 8005) ────────────────────────────────
 
     def get_vendors(self) -> list[dict]:
-        r = self._client.get(
-            f"{self._DOCS_URL}/api/v1/vendors",
-            headers=self._headers(),
-            timeout=10,
-        )
-        r.raise_for_status()
+        r = self._send("GET", f"{self._DOCS_URL}/api/v1/vendors", timeout=10)
         return r.json()
 
     def create_vendor(self, code: str, name: str, zone: str = "") -> dict:
         payload = {"code": code, "name": name}
         if zone:
             payload["zone"] = zone
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._DOCS_URL}/api/v1/vendors",
             json=payload,
-            headers=self._headers(),
             timeout=10,
         )
-        r.raise_for_status()
         return r.json()
 
     def update_vendor(self, code: str, name: str, zone: str = "") -> dict:
         payload = {"name": name}
         if zone:
             payload["zone"] = zone
-        r = self._client.put(
+        r = self._send(
+            "PUT",
             f"{self._DOCS_URL}/api/v1/vendors/{code}",
             json=payload,
-            headers=self._headers(),
             timeout=10,
         )
-        r.raise_for_status()
         return r.json()
 
     def delete_vendor(self, code: str) -> None:
-        r = self._client.delete(
-            f"{self._DOCS_URL}/api/v1/vendors/{code}",
-            headers=self._headers(),
-            timeout=10,
-        )
-        r.raise_for_status()
+        self._send("DELETE", f"{self._DOCS_URL}/api/v1/vendors/{code}", timeout=10)
 
     # ── Barcode API (port 8006) ────────────────────────────────────────
 
@@ -330,67 +308,59 @@ class ApiClient:
     def upload_invoice(self, filepath: str) -> dict:
         import os
         files = {"file": (os.path.basename(filepath), open(filepath, "rb"), "application/pdf")}
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._BARCODE_URL}/api/v1/barcode/upload",
             files=files,
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def process_invoice(self, invoice_id: str) -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._BARCODE_URL}/api/v1/barcode/process/{invoice_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def process_all_invoices(self) -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._BARCODE_URL}/api/v1/barcode/process-all",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def get_invoices(self, skip: int = 0, limit: int = 20) -> dict:
-        r = self._client.get(
+        r = self._send(
+            "GET",
             f"{self._BARCODE_URL}/api/v1/barcode?skip={skip}&limit={limit}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def get_invoice(self, invoice_id: str) -> dict:
-        r = self._client.get(
+        r = self._send(
+            "GET",
             f"{self._BARCODE_URL}/api/v1/barcode/{invoice_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def delete_invoice(self, invoice_id: str) -> None:
-        r = self._client.delete(
+        self._send(
+            "DELETE",
             f"{self._BARCODE_URL}/api/v1/barcode/{invoice_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
 
     def export_invoice(self, invoice_id: str) -> bytes:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._BARCODE_URL}/api/v1/barcode/export/{invoice_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.content
 
     def export_all_invoices(self) -> bytes:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._BARCODE_URL}/api/v1/barcode/export-all",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.content
 
     # ── Quoting API (port 8004) ──────────────────────────────────────────
@@ -398,39 +368,35 @@ class ApiClient:
     _QUOTING_URL = "http://localhost:8004"
 
     def normalize_quote(self, text: str) -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/normalize",
             json={"texto": text},
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def process_quote(self, text: str, mode: str = "auto") -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/process",
             json={"texto": text, "mode": mode},
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def process_nota_text(self, text: str) -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/process-nota",
             json={"texto": text, "mode": "nota"},
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def process_and_create_quote(self, text: str, mode: str = "auto") -> dict:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/process-and-create",
             json={"texto": text, "mode": mode},
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def create_quote_from_process(
@@ -453,12 +419,11 @@ class ApiClient:
             body["client_id"] = client_id
         if metadata_json is not None:
             body["metadata_json"] = metadata_json
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/create-from-process",
             json=body,
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def get_quotes(
@@ -467,33 +432,28 @@ class ApiClient:
         params = f"skip={skip}&limit={limit}"
         if type_filter:
             params += f"&type={type_filter}"
-        r = self._client.get(
+        r = self._send(
+            "GET",
             f"{self._QUOTING_URL}/api/v1/quotes?{params}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def get_quote(self, quote_id: int) -> dict:
-        r = self._client.get(
+        r = self._send(
+            "GET",
             f"{self._QUOTING_URL}/api/v1/quotes/{quote_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.json()
 
     def delete_quote(self, quote_id: int) -> None:
-        r = self._client.delete(
+        self._send(
+            "DELETE",
             f"{self._QUOTING_URL}/api/v1/quotes/{quote_id}",
-            headers=self._headers(),
         )
-        r.raise_for_status()
 
     def export_quote(self, quote_id: str) -> bytes:
-        r = self._client.post(
+        r = self._send(
+            "POST",
             f"{self._QUOTING_URL}/api/v1/quotes/{quote_id}/export",
-            headers=self._headers(),
         )
-        r.raise_for_status()
         return r.content
-

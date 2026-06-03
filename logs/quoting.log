@@ -1,0 +1,91 @@
+INFO:     Started server process [22432]
+INFO:     Waiting for application startup.
+2026-06-03 15:56:09,958 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 15:56:09,958 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("products")
+2026-06-03 15:56:09,958 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:09,959 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("quotes")
+2026-06-03 15:56:09,959 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:09,959 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("quote_items")
+2026-06-03 15:56:09,959 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:09,960 INFO sqlalchemy.engine.Engine COMMIT
+2026-06-03 15:56:09,961 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 15:56:09,962 INFO sqlalchemy.engine.Engine DELETE FROM quote_items
+2026-06-03 15:56:09,962 INFO sqlalchemy.engine.Engine [generated in 0.00010s] ()
+2026-06-03 15:56:09,964 INFO sqlalchemy.engine.Engine DELETE FROM quotes
+2026-06-03 15:56:09,964 INFO sqlalchemy.engine.Engine [generated in 0.00010s] ()
+2026-06-03 15:56:09,964 INFO sqlalchemy.engine.Engine COMMIT
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8004 (Press CTRL+C to quit)
+2026-06-03 16:00:59,890 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:00:59,896 INFO sqlalchemy.engine.Engine SELECT count(*) AS count_1 
+FROM (SELECT products.id AS id, products.name AS name, products.brand AS brand, products.price AS price, products.unit AS unit, products.stock_qty AS stock_qty, products.category AS category, products.barcode AS barcode, products.qty_per_pouch AS qty_per_pouch, products.qty_per_bulk AS qty_per_bulk, products.legacy_id AS legacy_id, products.source AS source, products.is_active AS is_active, products.created_at AS created_at, products.updated_at AS updated_at 
+FROM products 
+WHERE products.is_active = 1) AS anon_1
+2026-06-03 16:00:59,896 INFO sqlalchemy.engine.Engine [generated in 0.00012s] ()
+2026-06-03 16:00:59,898 INFO sqlalchemy.engine.Engine SELECT products.id, products.name, products.brand, products.price, products.unit, products.stock_qty, products.category, products.barcode, products.qty_per_pouch, products.qty_per_bulk, products.legacy_id, products.source, products.is_active, products.created_at, products.updated_at 
+FROM products 
+WHERE products.is_active = 1 ORDER BY products.name
+ LIMIT ? OFFSET ?
+2026-06-03 16:00:59,898 INFO sqlalchemy.engine.Engine [generated in 0.00011s] (10000, 0)
+2026-06-03 16:01:01,469 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-06-03 16:01:01,525 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:01,525 INFO sqlalchemy.engine.Engine SELECT id, name, phone, address, document_id FROM clients WHERE LOWER(name) LIKE LOWER(?) LIMIT 1
+2026-06-03 16:01:01,525 INFO sqlalchemy.engine.Engine [generated in 0.00015s] ('%Mary%',)
+2026-06-03 16:01:01,526 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:64488 - "POST /api/v1/quotes/process-nota HTTP/1.1" 200 OK
+2026-06-03 16:01:11,675 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:11,676 INFO sqlalchemy.engine.Engine SELECT count(*) AS count_1 
+FROM (SELECT products.id AS id, products.name AS name, products.brand AS brand, products.price AS price, products.unit AS unit, products.stock_qty AS stock_qty, products.category AS category, products.barcode AS barcode, products.qty_per_pouch AS qty_per_pouch, products.qty_per_bulk AS qty_per_bulk, products.legacy_id AS legacy_id, products.source AS source, products.is_active AS is_active, products.created_at AS created_at, products.updated_at AS updated_at 
+FROM products 
+WHERE products.is_active = 1) AS anon_1
+2026-06-03 16:01:11,676 INFO sqlalchemy.engine.Engine [cached since 11.78s ago] ()
+2026-06-03 16:01:11,678 INFO sqlalchemy.engine.Engine SELECT products.id, products.name, products.brand, products.price, products.unit, products.stock_qty, products.category, products.barcode, products.qty_per_pouch, products.qty_per_bulk, products.legacy_id, products.source, products.is_active, products.created_at, products.updated_at 
+FROM products 
+WHERE products.is_active = 1 ORDER BY products.name
+ LIMIT ? OFFSET ?
+2026-06-03 16:01:11,678 INFO sqlalchemy.engine.Engine [generated in 0.00017s] (10000, 0)
+2026-06-03 16:01:11,704 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-06-03 16:01:11,707 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:11,708 INFO sqlalchemy.engine.Engine INSERT INTO quotes (id, raw_text, status, type, total_items, subtotal, client_id, metadata_json, is_active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING created_at, updated_at
+2026-06-03 16:01:11,708 INFO sqlalchemy.engine.Engine [generated in 0.00019s] ('efe8ff11df1548e391a2e64586555f56', "*Fecha*: 03/03/2026\n *Señor(es)*: Mary\n *Vendedor*: 0\n *Condiciones de venta*: sin especificar\n\n\n| 500 | Codo desague 2' x 90° Plastisur |\n| 5 ... (283 characters truncated) ... n 1½' sin rosca |\n| 10 | Codos 1½' x 45° sin rosca |\n| 15 | Tee 1½' sin rosca |\n| 10 | Codos 1½' IPS |\n| 6 | Tee 1½' IPS |\n| 10 | Unión 2' pvc |", 'completed', 'nota_excel', 16, 4153.33, 'bf64824b0b75492eb6994122d3241153', '{"fecha": "03/03/2026", "cliente": "Mary", "vendedor": "0", "cond_pago": "sin especificar", "telefono": "973617866", "direccion": "Atahualpa", "ruc": "20600569393"}', 1)
+2026-06-03 16:01:11,713 INFO sqlalchemy.engine.Engine INSERT INTO quote_items (id, quote_id, raw_product, normalized_name, product_id, product_name, requested_qty, requested_unit, converted_qty, converted_unit, unit_price, total_price, match_score, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ... 591 characters truncated ... , ?, ?, ?, ?, ?, ?, ?, ?, ?, ?), (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING created_at, id
+2026-06-03 16:01:11,714 INFO sqlalchemy.engine.Engine [generated in 0.00024s (insertmanyvalues) 1/1 (ordered)] ('50a3a3cd6d4046ccbacb860e2a3f4d2b', 'efe8ff11df1548e391a2e64586555f56', "Codo desague 2' x 90° Plastisur", "Codo desagüe de 2' x 90° PLASTISUR", '1f21960bfe0140669feba8f7378e1567', "Codo desagüe de 2' x 90° PLASTISUR", 500, 'UNIDAD', 500.0, 'UNIDAD', 1.45, 725.0, 82.4, 0, 'e3876419e4e4451dacfb2cfc668335cd', 'efe8ff11df1548e391a2e64586555f56', "Codo ½' x 90° IPS", "Codo IPS de ½' x 90°", '2dbd725799eb44e3ad705fb6864c6393', "Codo IPS de ½' x 90°", 50, 'UNIDAD', 50.0, 'UNIDAD', 0.48, 24.0, 73.0, 1, '766e10ca29714d779eca0278d8708601', 'efe8ff11df1548e391a2e64586555f56', "Union IPS ½'", "Unión IPS de ½'", '9925bebb230b4486b765867eff6231fe', "Unión IPS de ½'", 240, 'UNIDAD', 240.0, 'UNIDAD', 0.58, 139.2, 50.8, 2, 'c7c3945c9c9040bc8b107a6ee2bc4e79', 'efe8ff11df1548e391a2e64586555f56', "Terraja IPS ¾'", "Terraja IPS de ¾'", 'a401dfbf2a4b4e16ba9826526ce6bdcc', "Terraja IPS de ¾'", 6, 'UNIDAD' ... 124 parameters truncated ... 15, 'UNIDAD', 15.0, 'UNIDAD', 1.2, 18.0, 58.1, 12, 'c04a28c3c5b64873af27ed70ebf7411c', 'efe8ff11df1548e391a2e64586555f56', "Codos 1½' IPS", "Codo IPS de 1½' x 90°", 'ad9680e1bd494562835949e46f8fa3dd', "Codo IPS de 1½' x 90°", 10, 'UNIDAD', 10.0, 'UNIDAD', 4.71, 47.1, 45.9, 13, 'd70e29157aa74d1d97f13b753d3ff9f4', 'efe8ff11df1548e391a2e64586555f56', "Tee 1½' IPS", "Tee IPS de 1½'", '6e16b8a18b8049749b6eb0d2f30ba65c', "Tee IPS de 1½'", 6, 'UNIDAD', 6.0, 'UNIDAD', 6.0, 36.0, 64.5, 14, 'ec6fbbe072ab4722aab9d6e968f8b6a9', 'efe8ff11df1548e391a2e64586555f56', "Unión 2' pvc", "Unión luz de 1' pvc", '7c9496fe02d444db9cd9d690c6df6766', "Unión luz de 1' pvc", 10, 'UNIDAD', 10.0, 'UNIDAD', 0.5, 5.0, 49.2, 15)
+2026-06-03 16:01:11,715 INFO sqlalchemy.engine.Engine COMMIT
+2026-06-03 16:01:11,722 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:11,724 INFO sqlalchemy.engine.Engine SELECT quotes.id, quotes.raw_text, quotes.status, quotes.type, quotes.total_items, quotes.subtotal, quotes.client_id, quotes.metadata_json, quotes.is_active, quotes.created_at, quotes.updated_at 
+FROM quotes 
+WHERE quotes.id = ? AND quotes.is_active = 1
+2026-06-03 16:01:11,724 INFO sqlalchemy.engine.Engine [generated in 0.00014s] ('efe8ff11df1548e391a2e64586555f56',)
+2026-06-03 16:01:11,726 INFO sqlalchemy.engine.Engine SELECT quote_items.quote_id AS quote_items_quote_id, quote_items.id AS quote_items_id, quote_items.raw_product AS quote_items_raw_product, quote_items.normalized_name AS quote_items_normalized_name, quote_items.product_id AS quote_items_product_id, quote_items.product_name AS quote_items_product_name, quote_items.requested_qty AS quote_items_requested_qty, quote_items.requested_unit AS quote_items_requested_unit, quote_items.converted_qty AS quote_items_converted_qty, quote_items.converted_unit AS quote_items_converted_unit, quote_items.unit_price AS quote_items_unit_price, quote_items.total_price AS quote_items_total_price, quote_items.match_score AS quote_items_match_score, quote_items.sort_order AS quote_items_sort_order, quote_items.created_at AS quote_items_created_at 
+FROM quote_items 
+WHERE quote_items.quote_id IN (?)
+2026-06-03 16:01:11,726 INFO sqlalchemy.engine.Engine [generated in 0.00016s] ('efe8ff11df1548e391a2e64586555f56',)
+2026-06-03 16:01:11,728 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:64490 - "POST /api/v1/quotes/create-from-process HTTP/1.1" 201 Created
+2026-06-03 16:01:13,927 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:13,928 INFO sqlalchemy.engine.Engine SELECT count(*) AS count_1 
+FROM (SELECT products.id AS id, products.name AS name, products.brand AS brand, products.price AS price, products.unit AS unit, products.stock_qty AS stock_qty, products.category AS category, products.barcode AS barcode, products.qty_per_pouch AS qty_per_pouch, products.qty_per_bulk AS qty_per_bulk, products.legacy_id AS legacy_id, products.source AS source, products.is_active AS is_active, products.created_at AS created_at, products.updated_at AS updated_at 
+FROM products 
+WHERE products.is_active = 1) AS anon_1
+2026-06-03 16:01:13,928 INFO sqlalchemy.engine.Engine [cached since 14.03s ago] ()
+2026-06-03 16:01:13,929 INFO sqlalchemy.engine.Engine SELECT products.id, products.name, products.brand, products.price, products.unit, products.stock_qty, products.category, products.barcode, products.qty_per_pouch, products.qty_per_bulk, products.legacy_id, products.source, products.is_active, products.created_at, products.updated_at 
+FROM products 
+WHERE products.is_active = 1 ORDER BY products.name
+ LIMIT ? OFFSET ?
+2026-06-03 16:01:13,929 INFO sqlalchemy.engine.Engine [cached since 2.251s ago] (10000, 0)
+2026-06-03 16:01:13,952 INFO sqlalchemy.engine.Engine ROLLBACK
+2026-06-03 16:01:13,954 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 16:01:13,955 INFO sqlalchemy.engine.Engine SELECT quotes.id, quotes.raw_text, quotes.status, quotes.type, quotes.total_items, quotes.subtotal, quotes.client_id, quotes.metadata_json, quotes.is_active, quotes.created_at, quotes.updated_at 
+FROM quotes 
+WHERE quotes.id = ? AND quotes.is_active = 1
+2026-06-03 16:01:13,955 INFO sqlalchemy.engine.Engine [cached since 2.231s ago] ('efe8ff11df1548e391a2e64586555f56',)
+2026-06-03 16:01:13,956 INFO sqlalchemy.engine.Engine SELECT quote_items.quote_id AS quote_items_quote_id, quote_items.id AS quote_items_id, quote_items.raw_product AS quote_items_raw_product, quote_items.normalized_name AS quote_items_normalized_name, quote_items.product_id AS quote_items_product_id, quote_items.product_name AS quote_items_product_name, quote_items.requested_qty AS quote_items_requested_qty, quote_items.requested_unit AS quote_items_requested_unit, quote_items.converted_qty AS quote_items_converted_qty, quote_items.converted_unit AS quote_items_converted_unit, quote_items.unit_price AS quote_items_unit_price, quote_items.total_price AS quote_items_total_price, quote_items.match_score AS quote_items_match_score, quote_items.sort_order AS quote_items_sort_order, quote_items.created_at AS quote_items_created_at 
+FROM quote_items 
+WHERE quote_items.quote_id IN (?)
+2026-06-03 16:01:13,956 INFO sqlalchemy.engine.Engine [cached since 2.23s ago] ('efe8ff11df1548e391a2e64586555f56',)
+2026-06-03 16:01:14,100 INFO sqlalchemy.engine.Engine DELETE FROM quote_items
+2026-06-03 16:01:14,100 INFO sqlalchemy.engine.Engine [cached since 304.1s ago] ()
+2026-06-03 16:01:14,101 INFO sqlalchemy.engine.Engine DELETE FROM quotes
+2026-06-03 16:01:14,101 INFO sqlalchemy.engine.Engine [cached since 304.1s ago] ()
+2026-06-03 16:01:14,102 INFO sqlalchemy.engine.Engine COMMIT
+INFO:     127.0.0.1:64490 - "POST /api/v1/quotes/efe8ff11-df15-48e3-91a2-e64586555f56/export HTTP/1.1" 200 OK

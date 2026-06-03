@@ -1,0 +1,17 @@
+INFO:     Started server process [14568]
+INFO:     Waiting for application startup.
+2026-06-03 15:56:08,675 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 15:56:08,675 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("roles")
+2026-06-03 15:56:08,675 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:08,677 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("users")
+2026-06-03 15:56:08,677 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-03 15:56:08,678 INFO sqlalchemy.engine.Engine COMMIT
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:8001 (Press CTRL+C to quit)
+2026-06-03 15:56:18,136 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-03 15:56:18,138 INFO sqlalchemy.engine.Engine SELECT users.id, users.username, users.email, users.full_name, users.hashed_password, users.role_id, users.is_active, users.created_at, users.updated_at 
+FROM users 
+WHERE users.username = ? AND users.is_active = 1
+2026-06-03 15:56:18,139 INFO sqlalchemy.engine.Engine [generated in 0.00015s] ('admin',)
+2026-06-03 15:56:18,354 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:64276 - "POST /api/v1/auth/login HTTP/1.1" 200 OK
