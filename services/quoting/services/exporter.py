@@ -16,6 +16,8 @@ class ExcelExporter:
 
     def export(self, items: list[dict], metadata: dict | None = None) -> bytes:
         wb = load_workbook(self.template_path)
+        wb.properties.creator = "Arturo Apaza"
+        wb.properties.category = "Ferre Click Arequipa v1.0 \u2014 \u00a9 2026"
         ws = wb.active
 
         self._write_header(ws, metadata)

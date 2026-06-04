@@ -20,6 +20,7 @@ class LoginFrame(ctk.CTkFrame):
         self.client = client
         self.on_success = on_success
         self._setup_ui()
+        self._load_users()
 
     def _setup_ui(self):
         self.grid_columnconfigure(0, weight=1)
@@ -40,8 +41,12 @@ class LoginFrame(ctk.CTkFrame):
         ctk.CTkLabel(frame, text="Usuario", font=("Segoe UI", 12)).grid(
             row=2, column=0, pady=(0, 5), padx=30, sticky="w"
         )
-        self.username_entry = ctk.CTkEntry(frame, height=40)
-        self.username_entry.grid(row=3, column=0, pady=(0, 15), padx=30, sticky="ew")
+        self.username_combo = ctk.CTkComboBox(
+            frame, values=["Cargando..."], height=40, state="readonly"
+        )
+        self.username_combo.grid(row=3, column=0, pady=(0, 15), padx=30, sticky="ew")
+
+        self.username_entry_fallback = ctk.CTkEntry(frame, height=40)
 
         ctk.CTkLabel(frame, text="Contraseña", font=("Segoe UI", 12)).grid(
             row=4, column=0, pady=(0, 5), padx=30, sticky="w"
@@ -65,11 +70,46 @@ class LoginFrame(ctk.CTkFrame):
         )
         self.status_label.grid(row=7, column=0, pady=(0, 20))
 
-        self.username_entry.focus()
+        ctk.CTkLabel(
+            frame,
+            text="\u00a9 2026 Arturo Apaza \u2014 Ferre Click Arequipa v1.0",
+            font=("Segoe UI", 9),
+            text_color="#667788",
+        ).grid(row=8, column=0, pady=(0, 10))
+
+        self.password_entry.focus()
         self.password_entry.bind("<Return>", lambda e: self._on_login())
 
+    def _load_users(self):
+        def _fetch():
+            try:
+                users = self.client.list_users()
+                if users:
+                    usernames = [u["username"] for u in users]
+                    self.after(0, lambda: self._populate_combo(usernames))
+                else:
+                    self.after(0, lambda: self._show_fallback("No hay usuarios registrados"))
+            except Exception:
+                self.after(0, lambda: self._show_fallback("Error al cargar usuarios"))
+
+        threading.Thread(target=_fetch, daemon=True).start()
+
+    def _populate_combo(self, usernames: list[str]):
+        self.username_combo.configure(values=usernames)
+        self.username_combo.set(usernames[0])
+        self.status_label.configure(text="")
+
+    def _show_fallback(self, msg: str):
+        self.username_combo.grid_remove()
+        self.username_entry_fallback.grid(row=3, column=0, pady=(0, 15), padx=30, sticky="ew")
+        self.status_label.configure(text=f"✗ {msg}", text_color="#E74C3C")
+        self.username_entry_fallback.focus()
+
     def _on_login(self):
-        username = self.username_entry.get().strip()
+        if self.username_combo.winfo_viewable():
+            username = self.username_combo.get()
+        else:
+            username = self.username_entry_fallback.get().strip()
         password = self.password_entry.get()
 
         if not username or not password:

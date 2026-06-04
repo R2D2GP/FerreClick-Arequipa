@@ -1,5 +1,6 @@
 import ctypes
 import os
+import tkinter as tk
 
 import customtkinter as ctk
 
@@ -18,14 +19,57 @@ if os.name == "nt":
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
 
+SPLASH_TEXT = (
+    "Ferre Click Arequipa v1.0\n\n"
+    "Creado por Arturo Apaza\n\n"
+    "\u00a9 2026. Todos los derechos reservados."
+)
+
 
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
+        self._show_splash_ui()
+        self.after(2500, self._init_main_ui)
+
+    def _show_splash_ui(self):
+        self.overrideredirect(True)
+        w, h = 480, 260
+        sw = self.winfo_screenwidth()
+        sh = self.winfo_screenheight()
+        self.geometry(f"{w}x{h}+{(sw-w)//2}+{(sh-h)//2}")
+        self.lift()
+        self.attributes("-topmost", True)
+
+        tk.Label(
+            self,
+            text=SPLASH_TEXT,
+            font=("Segoe UI", 18),
+            fg="#ffffff",
+            bg="#1A1D23",
+            justify="center",
+        ).pack(expand=True, fill="both")
+
+        tk.Label(
+            self,
+            text="Cargando sistema...",
+            font=("Segoe UI", 10),
+            fg="#667788",
+            bg="#1A1D23",
+        ).pack(pady=(0, 20))
+
+        self.update()
+
+    def _init_main_ui(self):
+        for w in self.winfo_children():
+            w.destroy()
+        self.withdraw()
+        self.overrideredirect(False)
         self.title("Ferre Click — Sistema de Gestión")
         self.geometry("1280x820")
         self.resizable(False, False)
         self.iconbitmap("image.ico")
+        self.deiconify()
         self.client = ApiClient()
         self.container = ctk.CTkFrame(self)
         self.container.pack(fill="both", expand=True)

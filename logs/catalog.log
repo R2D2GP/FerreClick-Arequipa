@@ -1,8 +1,34 @@
-INFO:     Started server process [3656]
+INFO:     Started server process [25856]
 INFO:     Waiting for application startup.
-2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine BEGIN (implicit)
-2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("products")
-2026-06-03 15:56:08,727 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:08,728 INFO sqlalchemy.engine.Engine COMMIT
+2026-06-04 11:39:21,069 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:39:21,069 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("products")
+2026-06-04 11:39:21,069 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,071 INFO sqlalchemy.engine.Engine COMMIT
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8002 (Press CTRL+C to quit)
+2026-06-04 11:41:11,532 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:41:11,535 INFO sqlalchemy.engine.Engine SELECT count(*) AS count_1 
+FROM (SELECT products.id AS id, products.name AS name, products.brand AS brand, products.price AS price, products.unit AS unit, products.stock_qty AS stock_qty, products.category AS category, products.barcode AS barcode, products.qty_per_pouch AS qty_per_pouch, products.qty_per_bulk AS qty_per_bulk, products.legacy_id AS legacy_id, products.source AS source, products.is_active AS is_active, products.created_at AS created_at, products.updated_at AS updated_at 
+FROM products 
+WHERE products.is_active = 1) AS anon_1
+2026-06-04 11:41:11,536 INFO sqlalchemy.engine.Engine [generated in 0.00014s] ()
+2026-06-04 11:41:11,538 INFO sqlalchemy.engine.Engine SELECT products.id, products.name, products.brand, products.price, products.unit, products.stock_qty, products.category, products.barcode, products.qty_per_pouch, products.qty_per_bulk, products.legacy_id, products.source, products.is_active, products.created_at, products.updated_at 
+FROM products 
+WHERE products.is_active = 1 ORDER BY products.name
+ LIMIT ? OFFSET ?
+2026-06-04 11:41:11,538 INFO sqlalchemy.engine.Engine [generated in 0.00012s] (20, 0)
+2026-06-04 11:41:11,541 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:56977 - "GET /api/v1/products?skip=0&limit=20 HTTP/1.1" 200 OK
+2026-06-04 11:41:18,707 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:41:18,708 INFO sqlalchemy.engine.Engine SELECT count(*) AS count_1 
+FROM (SELECT products.id AS id, products.name AS name, products.brand AS brand, products.price AS price, products.unit AS unit, products.stock_qty AS stock_qty, products.category AS category, products.barcode AS barcode, products.qty_per_pouch AS qty_per_pouch, products.qty_per_bulk AS qty_per_bulk, products.legacy_id AS legacy_id, products.source AS source, products.is_active AS is_active, products.created_at AS created_at, products.updated_at AS updated_at 
+FROM products 
+WHERE products.is_active = 1) AS anon_1
+2026-06-04 11:41:18,708 INFO sqlalchemy.engine.Engine [cached since 7.172s ago] ()
+2026-06-04 11:41:18,710 INFO sqlalchemy.engine.Engine SELECT products.id, products.name, products.brand, products.price, products.unit, products.stock_qty, products.category, products.barcode, products.qty_per_pouch, products.qty_per_bulk, products.legacy_id, products.source, products.is_active, products.created_at, products.updated_at 
+FROM products 
+WHERE products.is_active = 1 ORDER BY products.name
+ LIMIT ? OFFSET ?
+2026-06-04 11:41:18,710 INFO sqlalchemy.engine.Engine [generated in 0.00012s] (20, 0)
+2026-06-04 11:41:18,711 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:56990 - "GET /api/v1/products?skip=0&limit=20 HTTP/1.1" 200 OK

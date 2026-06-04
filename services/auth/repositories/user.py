@@ -34,3 +34,8 @@ class UserRepository:
         await self.session.commit()
         await self.session.refresh(role)
         return role
+
+    async def list_active_users(self) -> list[User]:
+        stmt = select(User).where(User.is_active).order_by(User.username)
+        result = await self.session.execute(stmt)
+        return list(result.scalars().all())

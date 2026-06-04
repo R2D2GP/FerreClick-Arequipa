@@ -55,16 +55,30 @@ class DashboardFrame(ctk.CTkFrame):
         for mod in MODULES:
             self._create_card(mod)
 
+        btn_row = ctk.CTkFrame(self, fg_color="transparent")
+        btn_row.pack(pady=(12, 4))
+
         ctk.CTkButton(
-            self,
+            btn_row,
+            text="Acerca de",
+            command=self._on_about,
+            fg_color="#4D4D4D",
+            hover_color="#666666",
+            height=36,
+            font=("Segoe UI", 13),
+            width=120,
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            btn_row,
             text="SALIR",
             command=self._on_exit,
             fg_color="#B03A2E",
             hover_color="#7B241C",
             height=36,
             font=("Segoe UI", 13, "bold"),
-            width=200,
-        ).pack(pady=(12, 8))
+            width=120,
+        ).pack(side="left")
 
         self.status_label = ctk.CTkLabel(
             self, text="Sesion iniciada", font=("Segoe UI", 11), text_color="#4CAF50"
@@ -120,6 +134,55 @@ class DashboardFrame(ctk.CTkFrame):
                 text=f"{mod['name']} — Proximamente",
                 text_color="#8899AA",
             )
+
+    def _on_about(self):
+        win = ctk.CTkToplevel(self)
+        win.title("Acerca de")
+        win.geometry("420x280")
+        win.resizable(False, False)
+        win.grab_set()
+        win.transient(self)
+        win.configure(fg_color="#1A1D23")
+
+        ctk.CTkLabel(
+            win,
+            text="Ferre Click Arequipa v1.0",
+            font=("Segoe UI", 18, "bold"),
+            text_color="#ffffff",
+        ).pack(pady=(24, 4))
+
+        ctk.CTkLabel(
+            win,
+            text="Creado por Arturo Apaza",
+            font=("Segoe UI", 14),
+            text_color="#8899AA",
+        ).pack(pady=(0, 16))
+
+        separator = ctk.CTkFrame(win, height=1, fg_color="#333333")
+        separator.pack(fill="x", padx=30, pady=(0, 16))
+
+        for line in [
+            "\u00a9 2026. Todos los derechos reservados.",
+            "Este software es propiedad de su autor.",
+            "Cualquier uso no autorizado, copia o distribuci\u00f3n",
+            "ser\u00e1 perseguido conforme a la ley.",
+        ]:
+            ctk.CTkLabel(
+                win,
+                text=line,
+                font=("Segoe UI", 12),
+                text_color="#cccccc",
+            ).pack(pady=1)
+
+        ctk.CTkButton(
+            win,
+            text="Cerrar",
+            command=win.destroy,
+            fg_color="#4D4D4D",
+            hover_color="#666666",
+            height=30,
+            font=("Segoe UI", 12),
+        ).pack(pady=(16, 12))
 
     def _on_exit(self):
         self.client.close()

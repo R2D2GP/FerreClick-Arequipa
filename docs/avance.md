@@ -1545,7 +1545,122 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 
 ### Verificación
 - Ruff: ✅ 0 errores (todos los módulos)
-- Tests: 77/77 pasan (docs-reader)
+- Tests: 77/77 pasan (docs-reader), 56/56 (barcode)
+
+---
+
+## [03/06/2026] Copyright — Splash, About, Footer, sello invisible, metadatos .exe
+
+### Qué se implementó
+
+**Splash screen (Nivel 1):**
+- Ventana `tkinter.Tk` sin bordes, centrada 480×260, fondo oscuro `#1A1D23`
+- Muestra: "Ferre Click Arequipa v1.0 — Creado por Arturo Apaza — © 2026. Todos los derechos reservados."
+- Desaparece automáticamente a los 2.5 segundos al crear la ventana principal
+- Archivo: `ui/main.py` — función `_show_splash()`, clase `App` recibe `splash_root`
+
+**Footer Login (Nivel 1):**
+- Texto `© 2026 Arturo Apaza — Ferre Click Arequipa v1.0` al pie del formulario de login
+- Fuente `Segoe UI 9`, color `#667788`
+- Archivo: `ui/login.py` — row 8
+
+**About Dialog (Nivel 1):**
+- Botón "Acerca de" junto a "SALIR" en el Dashboard
+- Modal `CTkToplevel` 420×280 con el texto legal completo:
+  > Ferre Click Arequipa v1.0  
+  > Creado por Arturo Apaza  
+  > © 2026. Todos los derechos reservados.  
+  > Este software es propiedad de su autor.  
+  > Cualquier uso no autorizado, copia o distribución  
+  > será perseguido conforme a la ley.
+- Archivo: `ui/dashboard.py` — método `_on_about()`
+
+**Sello invisible en Excel (Nivel 2):**
+- En los 3 exportadores se inyectan metadatos openpyxl tras crear el Workbook:
+  ```python
+  wb.properties.creator = "Arturo Apaza"
+  wb.properties.category = "Ferre Click Arequipa v1.0 — © 2026"
+  ```
+- Archivos: `services/docs-reader/services/exporter.py`, `services/docs-barcode/services/exporter.py`, `services/quoting/services/exporter.py`
+
+**Metadatos del .exe (Nivel 2):**
+- Nuevo archivo `version_info.txt` con `VSVersionInfo` estándar de Windows:
+  - CompanyName: Arturo Apaza
+  - FileDescription: Ferre Click Arequipa - Sistema de Gestión
+  - LegalCopyright: © 2026 Arturo Apaza. Todos los derechos reservados.
+  - ProductName: Ferre Click Arequipa
+- Visible en Windows: clic derecho → Propiedades → Detalles
+- Instrucción de compilación actualizada en `docs/deploy.md`
+
+### Archivos modificados
+- `ui/main.py` — splash screen al iniciar
+- `ui/login.py` — footer copyright
+- `ui/dashboard.py` — botón "Acerca de" + modal legal
+- `services/docs-reader/services/exporter.py` — metadatos creator/category
+- `services/docs-barcode/services/exporter.py` — metadatos creator/category
+- `services/quoting/services/exporter.py` — metadatos creator/category
+- `docs/deploy.md` — comando pyinstaller con `--version-file`
+
+### Archivos creados
+- `version_info.txt` — metadatos VSVersionInfo para el .exe
+
+### Verificación
+- Ruff: ✅ sin errores nuevos
+- Tests: docs-reader 77/77, barcode 56/56
+
+---
+
+## [04/06/2026] Fix splash crash + Login ComboBox + 3 usuarios + docs/deploy.md
+
+### Qué se implementó
+
+**Fix splash screen — crash al iniciar:**
+- El splash se creaba con `tk.Tk()` aparte y se llamaba `update()` pero **nunca `mainloop()`** → Python salía inmediatamente al retornar `main()`
+- Solución: eliminar el `tk.Tk` separado. El splash se muestra sobre la misma ventana `App(ctk.CTk)` usando `overrideredirect(True)`, luego a los 2.5s se remueve `overrideredirect`, se setea título/geometría/icono y se muestra el login
+- `withdraw()` / `deiconify()` asegura que la ventana refresque correctamente al pasar de splash a UI
+- Archivo: `ui/main.py`
+
+**Login — Entry reemplazado por ComboBox:**
+- `CTkEntry` de username reemplazado por `CTkComboBox` con `state="readonly"`
+- Al cargar el frame, se lanza un thread que obtiene la lista de usuarios activos via `GET /api/v1/auth/users`
+- Si la carga falla, se muestra un `CTkEntry` como fallback + mensaje de error
+- Archivos: `ui/login.py`, `ui/client.py` (nuevo método `list_users()`)
+
+**Backend — Endpoint `GET /api/v1/auth/users`:**
+- Nuevo schema `UserListItem` en `services/auth/schemas/auth.py`
+- Nuevo método `list_active_users()` en `UserRepository`
+- Endpoint público (sin JWT) que retorna `[{username, full_name}]` de usuarios activos
+- Archivos: `services/auth/schemas/auth.py`, `services/auth/routers/auth.py`, `services/auth/repositories/user.py`
+- Tests: 13/13 pasan sin cambios
+
+**Documentación de deploy mejorada — `docs/deploy.md`:**
+- Fix: `--icon icon.ico` → `--icon image.ico` (nombre correcto del archivo)
+- Routing Traefik corregido: puertos reales 8001‑8006 + paths `/api/v1/...`
+- Ejemplos `traefik.yml` y `dynamic.yml` con entryPoints, certResolver, routers/services
+- `docker-compose.prod.yml` completo con Traefik como gateway, red interna `expose`, sin puertos al host
+- Template `.env.production` con todos los secretos marcados como `<generar>`
+- Backup: comando `pg_dump` + crontab + retención 7 días + backup MinIO
+- Archivo: `docs/deploy.md`
+
+**Usuarios en DB:**
+- `admin` renombrado a `Computadora_3` con contraseña `QuiquiñaIPS`
+- Creados `Computadora_1` (PicolaIPS) y `Computadora_2` (MopyIPS)
+- Todos con rol `cajero`, login verificado ✅
+
+### Archivos modificados
+- `ui/main.py` — splash ahora sobre la misma CTk, sin doble Tk
+- `ui/login.py` — ComboBox de usuarios + fallback a Entry
+- `ui/client.py` — método `list_users()`
+- `services/auth/schemas/auth.py` — schema `UserListItem`
+- `services/auth/repositories/user.py` — método `list_active_users()`
+- `services/auth/routers/auth.py` — endpoint `GET /users`
+- `docs/deploy.md` — Traefik, docker-compose.prod.yml, .env.production, backup
+
+### Verificación
+- Ruff: ✅ sin errores
+- Tests auth: 13/13 pasan
+- Login con ComboBox: ✅ muestra 3 usuarios, selecciona y loguea
+- Endpoint `/users`: ✅ responde 200 con lista de usuarios
 
 ---
 
@@ -1567,5 +1682,10 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 - [x] **Segmento 8 — Auth/Login: rate limiting + errores UI**
 - [x] **Column layout refactor — Catálogo y Clientes (tripletas weight/minsize, truncamiento)**
 - [x] **PDF Reader — Fix 422 (limit=0), fix auto-limpieza (?confirm=true), hard delete real, original_filename, barra de progreso**
+- [x] **Copyright branding — Splash screen, footer login, About dialog, sello Excel, version_info.txt**
+- [x] **Fix splash crash — un solo CTk, sin doble Tk**
+- [x] **Login ComboBox — selección de usuario + endpoint GET /users + fallback Entry**
+- [x] **docs/deploy.md mejorado — Traefik, compose prod, .env template, backup**
+- [x] **Usuarios: Computadora_1, Computadora_2, Computadora_3 creados en DB**
 - [ ] Reportes avanzados
 - [ ] QA + Observabilidad + Deploy

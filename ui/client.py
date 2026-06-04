@@ -67,6 +67,10 @@ class ApiClient:
         self._refresh_token = data.get("refresh_token")
         return data
 
+    def list_users(self) -> list[dict[str, str]]:
+        r = self._send("GET", f"{self.base_url}/api/v1/auth/users")
+        return r.json() if r.status_code == 200 else []
+
     def register(self, username: str, password: str, full_name: str) -> dict[str, Any]:
         r = self._client.post(
             "/api/v1/auth/register",

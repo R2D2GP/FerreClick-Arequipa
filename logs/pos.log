@@ -1,12 +1,23 @@
-INFO:     Started server process [12708]
+INFO:     Started server process [7504]
 INFO:     Waiting for application startup.
-2026-06-03 15:56:09,393 INFO sqlalchemy.engine.Engine BEGIN (implicit)
-2026-06-03 15:56:09,393 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("clients")
-2026-06-03 15:56:09,393 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:09,394 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("movements")
-2026-06-03 15:56:09,394 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:09,395 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("payments")
-2026-06-03 15:56:09,395 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:09,395 INFO sqlalchemy.engine.Engine COMMIT
+2026-06-04 11:39:21,705 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:39:21,705 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("clients")
+2026-06-04 11:39:21,705 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,706 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("movements")
+2026-06-04 11:39:21,706 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,706 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("payments")
+2026-06-04 11:39:21,706 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,707 INFO sqlalchemy.engine.Engine COMMIT
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8003 (Press CTRL+C to quit)
+2026-06-04 11:40:53,420 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:40:53,422 INFO sqlalchemy.engine.Engine SELECT movements.id, movements.date, movements.concept, movements.type, movements.total, movements.sort_order, movements.client_id, movements.created_by, movements.is_active, movements.date_group_id, movements.created_at, movements.updated_at 
+FROM movements 
+WHERE movements.is_active = 1 AND movements.date >= ? AND movements.date <= ? ORDER BY movements.date DESC, movements.sort_order
+2026-06-04 11:40:53,422 INFO sqlalchemy.engine.Engine [generated in 0.00013s] ('2026-03-06', '2026-06-04')
+2026-06-04 11:40:53,425 INFO sqlalchemy.engine.Engine SELECT payments.movement_id AS payments_movement_id, payments.id AS payments_id, payments.method AS payments_method, payments.amount AS payments_amount, payments.sort_index AS payments_sort_index 
+FROM payments 
+WHERE payments.movement_id IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ORDER BY payments.sort_index
+2026-06-04 11:40:53,425 INFO sqlalchemy.engine.Engine [generated in 0.00015s] ('c82b488d3b10450db8034498bdd537cd', '9db8e9f012c0486394045a5da59d7855', 'c4368c7ebd9c40e0b5fa9ed6a676b8fc', '82da4b00fbf044e3bea4ea636914dfd8', 'b1d5317107304b8ab81a9d633c2b4b22', 'ce763923509e4773b71d4dd69f6d33b3', '8731d93531824fafb97ccc14db7d57a0', 'ec72da8be93d4ad292faebff7a55720f', '109bd0621842483bae927bc0779b0996', '6b75adc0d4384fbe8694b2bf55e54ffc', '591f867d0f484febb21f7d568e6931c5', '4a48504f5d1f4f02b139caa88c23813d', '8c11257c7cf4471bad740f4007b843b9', 'b16c5e0d8a0f4ef28ee8b67685919421', '98e071829298425db50e1ae4cf0eab0b', '437afbb6c12b496c811e468ec19103dd')
+2026-06-04 11:40:53,426 INFO sqlalchemy.engine.Engine ROLLBACK
+INFO:     127.0.0.1:56959 - "GET /api/v1/movements/grouped?date_from=2026-03-06&date_to=2026-06-04 HTTP/1.1" 200 OK

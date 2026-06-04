@@ -39,6 +39,8 @@ class BarcodeExporter:
             Bytes of the Excel file.
         """
         wb = Workbook()
+        wb.properties.creator = "Arturo Apaza"
+        wb.properties.category = "Ferre Click Arequipa v1.0 \u2014 \u00a9 2026"
         ws = wb.active
         ws.title = "Barcodes"
 

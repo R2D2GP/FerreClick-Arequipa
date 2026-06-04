@@ -1,12 +1,12 @@
-INFO:     Started server process [19508]
+INFO:     Started server process [26660]
 INFO:     Waiting for application startup.
-2026-06-03 15:56:09,616 INFO sqlalchemy.engine.Engine BEGIN (implicit)
-2026-06-03 15:56:09,616 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("documents")
-2026-06-03 15:56:09,617 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:09,617 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("vendor_mappings")
-2026-06-03 15:56:09,618 INFO sqlalchemy.engine.Engine [raw sql] ()
-2026-06-03 15:56:09,618 INFO sqlalchemy.engine.Engine ALTER TABLE documents ADD COLUMN original_filename VARCHAR(255)
-2026-06-03 15:56:09,618 INFO sqlalchemy.engine.Engine [generated in 0.00012s] ()
-2026-06-03 15:56:09,619 INFO sqlalchemy.engine.Engine COMMIT
+2026-06-04 11:39:21,971 INFO sqlalchemy.engine.Engine BEGIN (implicit)
+2026-06-04 11:39:21,971 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("documents")
+2026-06-04 11:39:21,971 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,972 INFO sqlalchemy.engine.Engine PRAGMA main.table_info("vendor_mappings")
+2026-06-04 11:39:21,972 INFO sqlalchemy.engine.Engine [raw sql] ()
+2026-06-04 11:39:21,973 INFO sqlalchemy.engine.Engine ALTER TABLE documents ADD COLUMN original_filename VARCHAR(255)
+2026-06-04 11:39:21,973 INFO sqlalchemy.engine.Engine [generated in 0.00012s] ()
+2026-06-04 11:39:21,974 INFO sqlalchemy.engine.Engine COMMIT
 INFO:     Application startup complete.
 INFO:     Uvicorn running on http://127.0.0.1:8005 (Press CTRL+C to quit)

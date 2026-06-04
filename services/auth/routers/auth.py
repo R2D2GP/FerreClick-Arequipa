@@ -8,6 +8,7 @@ from services.auth.schemas.auth import (
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
+    UserListItem,
     UserResponse,
 )
 from services.auth.services.auth import AuthService
@@ -49,3 +50,12 @@ async def refresh(
     service: AuthService = Depends(get_auth_service),
 ):
     return await service.refresh(req.refresh_token)
+
+
+@router.get("/users", response_model=list[UserListItem])
+async def list_users(
+    session: AsyncSession = Depends(get_session),
+):
+    repo = UserRepository(session)
+    users = await repo.list_active_users()
+    return [{"username": u.username, "full_name": u.full_name} for u in users]
