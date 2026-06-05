@@ -2,7 +2,9 @@ import uuid
 
 from fastapi import HTTPException, status
 
+from services.auth.models.machine import Machine
 from services.auth.models.user import Role, User
+from services.auth.repositories.machine import MachineRepository
 from services.auth.repositories.user import UserRepository
 from services.auth.schemas.auth import LoginRequest, RegisterRequest
 from services.shared.security import (
@@ -15,8 +17,9 @@ from services.shared.security import (
 
 
 class AuthService:
-    def __init__(self, repo: UserRepository):
+    def __init__(self, repo: UserRepository, machine_repo: MachineRepository | None = None):
         self.repo = repo
+        self.machine_repo = machine_repo
 
     async def register(self, req: RegisterRequest) -> dict:
         existing = await self.repo.get_by_username(req.username)
@@ -54,6 +57,25 @@ class AuthService:
             )
         if not user.is_active:
             raise HTTPException(status_code=403, detail="Usuario inactivo")
+
+        if req.fingerprint_hash and self.machine_repo:
+            existing = await self.machine_repo.get_by_hash(req.fingerprint_hash)
+            if existing:
+                if str(existing.user_id) != str(user.id):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Esta máquina ya está registrada para otro usuario",
+                    )
+                await self.machine_repo.touch(existing)
+            else:
+                machine = Machine(
+                    user_id=user.id,
+                    fingerprint_hash=req.fingerprint_hash,
+                    fingerprint_mac=req.fingerprint_mac,
+                    fingerprint_disk=req.fingerprint_disk,
+                    fingerprint_board=req.fingerprint_board,
+                )
+                await self.machine_repo.create(machine)
 
         token_data = {"sub": str(user.id), "username": user.username, "role": "cajero"}
         return {

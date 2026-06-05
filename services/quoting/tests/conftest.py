@@ -71,6 +71,10 @@ class MockLLMClient:
     def __init__(self):
         self.cost_tracker = self._MockCostTracker()
 
+    @property
+    def api_key_available(self):
+        return True
+
     class _MockCostTracker:
         def __init__(self):
             self.input_tokens = 0

@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from services.auth.dependencies import get_current_user_with_fingerprint
 from services.auth.limiter import limiter
+from services.auth.repositories.machine import MachineRepository
 from services.auth.repositories.user import UserRepository
 from services.auth.schemas.auth import (
     LoginRequest,
@@ -19,7 +21,8 @@ router = APIRouter(tags=["auth"])
 
 def get_auth_service(session: AsyncSession = Depends(get_session)) -> AuthService:
     repo = UserRepository(session)
-    return AuthService(repo)
+    machine_repo = MachineRepository(session)
+    return AuthService(repo, machine_repo)
 
 
 @router.post("/register", response_model=UserResponse, status_code=201)
@@ -59,3 +62,10 @@ async def list_users(
     repo = UserRepository(session)
     users = await repo.list_active_users()
     return [{"username": u.username, "full_name": u.full_name} for u in users]
+
+
+@router.get("/me")
+async def me(
+    current_user: dict = Depends(get_current_user_with_fingerprint),
+):
+    return current_user

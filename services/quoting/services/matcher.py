@@ -1,9 +1,50 @@
+import re
 import time
 from dataclasses import dataclass
 
 from rapidfuzz import fuzz, process, utils
 
 from services.shared.config import settings
+
+_FRACTION_MAP = {
+    "½": "1/2",
+    "¼": "1/4",
+    "¾": "3/4",
+    "⅓": "1/3",
+    "⅔": "2/3",
+    "⅛": "1/8",
+    "⅜": "3/8",
+    "⅝": "5/8",
+    "⅞": "7/8",
+}
+_FRACTION_RE = re.compile("|".join(re.escape(k) for k in _FRACTION_MAP))
+
+
+def _normalize_query(text: str) -> str:
+    return _FRACTION_RE.sub(lambda m: _FRACTION_MAP[m.group(0)], text)
+
+
+def _product_processor(s: str) -> str:
+    s = _normalize_query(s)
+    s = s.lower()
+    s = re.sub(r"[^a-z0-9áéíóúñü/ ]", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _hybrid_scorer(s1: str, s2: str, score_cutoff: float | None = None) -> float:
+    base = fuzz.token_sort_ratio(s1, s2)
+    t1 = set(s1.split())
+    t2 = set(s2.split())
+    if not t1:
+        score = round(base, 1)
+    else:
+        common = t1 & t2
+        coverage = len(common) / len(t1)
+        score = round(base + coverage * 20, 1)
+    if score_cutoff is not None and score < score_cutoff:
+        return 0
+    return score
 
 
 @dataclass
@@ -23,13 +64,13 @@ class ProductMatcher:
         self,
         product_provider=None,
         use_pgvector: bool = False,
-        min_score: int = 80,
+        min_score: int = 55,
         scorer=None,
     ):
         self.product_provider = product_provider
         self.use_pgvector = use_pgvector or settings.pgvector_enabled
         self.min_score = min_score
-        self.scorer = scorer or fuzz.WRatio
+        self.scorer = scorer or _hybrid_scorer
         self._cache: list[dict] = []
         self._cache_time: float = 0
 
@@ -53,7 +94,7 @@ class ProductMatcher:
         products = self._load_products()
         names = [p["name"] for p in products]
         results = process.extract(
-            query, names, scorer=self.scorer, processor=utils.default_process, limit=limit
+            query, names, scorer=self.scorer, processor=_product_processor, limit=limit
         )
         suggestions = []
         for name, score, idx in results:
@@ -74,7 +115,7 @@ class ProductMatcher:
 
         names = [p["name"] for p in products]
         result = process.extractOne(
-            product_name, names, scorer=self.scorer, processor=utils.default_process
+            product_name, names, scorer=self.scorer, processor=_product_processor
         )
 
         if result is None:

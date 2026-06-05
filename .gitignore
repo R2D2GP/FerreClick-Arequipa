@@ -1,0 +1,49 @@
+# ── Python ─────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ── Bases de datos locales ─────────────────────────
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# ── Datos exportados (migración VPS) ───────────────
+data/*.json
+
+# ── Archivos de entorno (contienen secrets) ────────
+.env
+.env.production
+.env.*.local
+
+# ── Logs ───────────────────────────────────────────
+logs/
+*.log
+
+# ── Builds y distribuciones ───────────────────────
+dist/
+build/
+*.spec
+*.exe
+
+# ── Cobertura de tests ────────────────────────────
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# ── Cache y miscelánea ────────────────────────────
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# ── Uploads de servicios ─────────────────────────
+uploads/

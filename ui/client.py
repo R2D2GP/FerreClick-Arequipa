@@ -4,22 +4,31 @@ from typing import Any
 
 import httpx
 
+from ui.config import service_url
+from ui.fingerprint import get_fingerprint_components, get_machine_fingerprint
+
 
 class ApiClient:
-    def __init__(self, base_url: str = "http://localhost:8001"):
-        self.base_url = base_url
+    def __init__(self, base_url: str | None = None):
+        self._AUTH_URL = base_url or service_url("AUTH", 8001)
+        self._CATALOG_URL = service_url("CATALOG", 8002)
+        self._POS_URL = service_url("POS", 8003)
+        self._QUOTING_URL = service_url("QUOTING", 8004)
+        self._DOCS_URL = service_url("DOCS_READER", 8005)
+        self._BARCODE_URL = service_url("DOCS_BARCODE", 8006)
         self.token: str | None = None
         self._refresh_token: str | None = None
-        self._client = httpx.Client(base_url=base_url, timeout=30)
+        self._client = httpx.Client(base_url=self._AUTH_URL, timeout=30)
+        self._fingerprint_hash = get_machine_fingerprint()
+        self._fingerprint_components = get_fingerprint_components()
 
-    _CATALOG_URL = "http://localhost:8002"
-    _POS_URL = "http://localhost:8003"
     _REFRESH_PATH = "/api/v1/auth/refresh"
 
     def _headers(self) -> dict[str, str]:
         headers = {}
         if self.token:
             headers["Authorization"] = f"Bearer {self.token}"
+        headers["X-Machine-Fingerprint"] = self._fingerprint_hash
         return headers
 
     def _send(self, method: str, path: str, **kwargs) -> httpx.Response:
@@ -59,7 +68,14 @@ class ApiClient:
     def login(self, username: str, password: str) -> dict[str, Any]:
         r = self._client.post(
             "/api/v1/auth/login",
-            json={"username": username, "password": password},
+            json={
+                "username": username,
+                "password": password,
+                "fingerprint_hash": self._fingerprint_hash,
+                "fingerprint_mac": self._fingerprint_components.get("mac", ""),
+                "fingerprint_disk": self._fingerprint_components.get("disk", ""),
+                "fingerprint_board": self._fingerprint_components.get("board", ""),
+            },
         )
         r.raise_for_status()
         data = r.json()
@@ -68,7 +84,7 @@ class ApiClient:
         return data
 
     def list_users(self) -> list[dict[str, str]]:
-        r = self._send("GET", f"{self.base_url}/api/v1/auth/users")
+        r = self._send("GET", f"{self._AUTH_URL}/api/v1/auth/users")
         return r.json() if r.status_code == 200 else []
 
     def register(self, username: str, password: str, full_name: str) -> dict[str, Any]:

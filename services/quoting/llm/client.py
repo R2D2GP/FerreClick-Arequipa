@@ -2,8 +2,6 @@ import asyncio
 import hashlib
 import json
 
-from openai import AsyncOpenAI
-
 from services.shared.config import settings
 
 
@@ -76,10 +74,20 @@ class LLMClient:
         self.timeout = timeout
         self.max_retries = max_retries
         self.cache_size = cache_size
-        self.client = AsyncOpenAI(api_key=self.api_key, timeout=timeout)
+        self._client = None
         self.cost_tracker = CostTracker(model=model)
         self._cache: dict[str, str] = {}
         self._cache_order: list[str] = []
+
+    def _get_client(self):
+        if self._client is None:
+            from openai import AsyncOpenAI
+            self._client = AsyncOpenAI(api_key=self.api_key, timeout=self.timeout)
+        return self._client
+
+    @property
+    def api_key_available(self) -> bool:
+        return bool(self.api_key)
 
     def _count_tokens(self, messages: list[dict]) -> int:
         text = json.dumps(messages, ensure_ascii=False)
@@ -111,7 +119,7 @@ class LLMClient:
         last_error = None
         for attempt in range(self.max_retries):
             try:
-                response = await self.client.chat.completions.create(
+                response = await self._get_client().chat.completions.create(
                     model=self.model,
                     messages=messages,
                     temperature=temperature,

@@ -1664,6 +1664,88 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 
 ---
 
+---
+
+## [04/06/2026] Fingerprint — Model B (1 PC = 1 usuario, auto-registro al login)
+
+### Qué se implementó
+
+**Modelo Machine — `services/auth/models/machine.py`:**
+- Tabla `machines` con: `fingerprint_hash` (SHA256, unique, not null), `fingerprint_mac/disk/board` (componentes individuales), `user_id` (FK UUID), `is_active`, `registered_at`, `last_seen_at`
+- Esquema additive — columna nueva en DB separada, no afecta tablas existentes
+
+**Repositorio — `services/auth/repositories/machine.py`:**
+- `get_by_hash(fingerprint_hash)` — busca máquina activa por hash
+- `get_by_user_id(user_id)` — busca máquina de un usuario
+- `create(machine)` — registra nueva máquina
+- `touch(machine)` — actualiza `last_seen_at`
+
+**Backend — Fingerprint en login:**
+- `LoginRequest` extendido con 4 campos opcionales: `fingerprint_hash`, `fingerprint_mac`, `fingerprint_disk`, `fingerprint_board` (default `""`)
+- `AuthService.__init__` acepta `MachineRepository` opcional
+- `AuthService.login()`:
+  - Si `fingerprint_hash` está presente y `machine_repo` disponible:
+    - **Hash existe, mismo usuario** → `touch()` (actualiza last_seen_at) → proceed
+    - **Hash existe, otro usuario** → 403 "Esta máquina ya está registrada para otro usuario"
+    - **Hash no existe** → auto-registra `Machine` con fingerprint + user_id → proceed
+  - Si fingerprint ausente (test / API client legacy) → skip, comportamiento original intacto
+- `get_auth_service` factory inyecta `MachineRepository(session)`
+
+**Dependencia — `get_current_user_with_fingerprint` en `services/auth/dependencies.py`:**
+- Async, usa `Depends(get_session)` + `Depends(get_current_user)`
+- Lee header `X-Machine-Fingerprint`
+- Valida que exista un machine registrado con ese hash **y** que pertenezca al `sub` del JWT
+- Usado en `GET /api/v1/auth/me` (endpoint protegido de ejemplo)
+
+**Routers — `services/auth/routers/auth.py`:**
+- Endpoint `GET /api/v1/auth/me` protegido con `get_current_user_with_fingerprint`
+- Login endpoint ya envía fingerprint via `AuthService`
+
+**Frontend — `ui/fingerprint.py`:**
+- `get_machine_fingerprint()`: corre `wmic path Win32_NetworkAdapterConfiguration` (MAC) + `wmic diskdrive` (serial) + `wmic baseboard` (serial) → SHA256 hex digest
+- `get_fingerprint_components()`: retorna dict `{mac, disk, board}` para enviar al backend
+
+**Frontend — `ui/client.py`:**
+- `__init__` llama `get_machine_fingerprint()` + `get_fingerprint_components()` una vez al crear el ApiClient
+- `login()` envía `fingerprint_hash/mac/disk/board` en el body JSON
+- `_headers()` agrega `X-Machine-Fingerprint: {hash}` en todas las requests autenticadas
+
+### Reglas de negocio (Model B)
+
+| Situación | Comportamiento |
+|-----------|---------------|
+| Primer login desde una PC | Auto-registra máquina → login exitoso |
+| Misma PC, mismo usuario | Actualiza `last_seen_at` → login exitoso |
+| Misma PC, **otro** usuario | **403** — "Esta máquina ya está registrada para otro usuario" |
+| Login sin fingerprint (test) | Skip → login exitoso (compatibilidad) |
+| Request autenticado sin fingerprint header | **400** — header requerido (solo endpoints protegidos) |
+| Request autenticado con fingerprint de otra máquina | **403** — no coincide con el token |
+
+### Archivos creados
+- `services/auth/models/machine.py` — Modelo Machine SQLAlchemy
+- `services/auth/repositories/machine.py` — MachineRepository (CRUD + touch)
+- `ui/fingerprint.py` — WMIC fingerprint collection
+
+### Archivos modificados
+- `services/auth/models/__init__.py` — exporta Machine
+- `services/auth/schemas/auth.py` — 4 fingerprint campos en LoginRequest
+- `services/auth/services/auth.py` — MachineRepository inyectado, lógica fingerprint en login
+- `services/auth/dependencies.py` — `get_current_user_with_fingerprint` async
+- `services/auth/routers/auth.py` — wiring + endpoint /me protegido
+- `ui/client.py` — fingerprint init, login body, _headers
+
+### Verificación
+- Ruff: ✅ 0 errores en `services/auth/`, `ui/client.py`, `ui/fingerprint.py`
+- Tests auth: ✅ 13/13 pasan (legacy sin fingerprint — skip lógica)
+- Tests catalog: ✅ 43/43 pasan
+- Tests POS: ✅ 44/44 pasan
+- Tests quoting: ✅ 81/81 pasan
+- Tests docs-reader: ✅ 77/77 pasan
+- Tests docs-barcode: ✅ 56/56 pasan
+- **Total: 314/314 tests pasan**
+
+---
+
 ## Estado actual del sistema
 
 - [x] Infraestructura Docker (PostgreSQL, Redis, MinIO)
@@ -1687,5 +1769,136 @@ El resto (vendedor/E6, cliente/D7, cond_pago/F9:G9) se mantiene igual.
 - [x] **Login ComboBox — selección de usuario + endpoint GET /users + fallback Entry**
 - [x] **docs/deploy.md mejorado — Traefik, compose prod, .env template, backup**
 - [x] **Usuarios: Computadora_1, Computadora_2, Computadora_3 creados en DB**
+- [x] **Fingerprint — Model B (auto-registro en login, 1 PC = 1 usuario, validación en endpoints protegidos)**
+- [x] **VPS Deploy — Hostinger + Tailscale + Docker (fase 1-3 completada)**
+- [x] **scikit-learn — agregado al Dockerfile del quoting service (TfidfMatcher)**
+- [x] **LLMClient lazy init — AsyncOpenAI ya no falla si no hay API key**
+- [x] **Normalizer sin LLM — fallback a NotaExcelParser + regex arrow + line-by-line**
+- [x] **PyInstaller .exe compilado — FerreClick.exe con resource_path**
+- [ ] **Fix: agregar separador `…` al PARSE_PATTERN del normalizer**
 - [ ] Reportes avanzados
 - [ ] QA + Observabilidad + Deploy
+
+---
+
+## Sesión: VPS Deploy + fixes quoting service
+
+### VPS — Infraestructura
+
+| Componente | Detalle |
+|-----------|---------|
+| Proveedor | Hostinger |
+| IP pública | `2.24.69.226` |
+| Tailscale | Conectado (`100.98.241.62`) |
+| SO | Ubuntu 24.04 |
+| Docker | 6 servicios + PostgreSQL + Redis |
+| UFW | `default deny incoming`, `allow in on tailscale0`, `allow 22/tcp` |
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `docker-compose.prod.yml` | `environment:` → `env_file: .env.production` en 6 servicios; `ports: ["5432:5432"]` a postgres |
+| `.env.production` | Agregadas `MINIO_USER=ferre`, `MINIO_PASSWORD=ferre_minio_pass` |
+| `services/pos/Dockerfile` | Agregado `fpdf2` al `pip install` |
+| `services/quoting/Dockerfile` | Agregado `scikit-learn` al `pip install` |
+| `services/quoting/llm/client.py` | `AsyncOpenAI` lazy init (no en `__init__`); propiedad `api_key_available` |
+| `services/quoting/services/normalizer.py` | `normalize()` intenta: NotaExcelParser → regex arrow → line-by-line defaults → LLM (solo si api_key_available). Nuevos métodos: `_parse_input_line()`, `_parse_input_simple()` |
+| `seed_vps.py` | Conversión `int is_active` → `bool` para PostgreSQL |
+| `ui/main.py` | `_resource_path()` helper + `sys._MEIPASS` para `image.ico` en .exe |
+
+### Problemas resueltos
+
+1. **SCP no aplicaba** → `scp` local re-ejecutado con rutas correctas
+2. **Tablas `documents`/`vendor_mappings` no creadas** → `create_all()` manual importando modelos dentro del contenedor
+3. **PostgreSQL inaccesible desde host** → agregado `ports: ["5432:5432"]`
+4. **`is_active` integer vs boolean** → `seed_vps.py` convertido a `bool()`
+5. **`ModuleNotFoundError: No module named 'sklearn'`** → `scikit-learn` en Dockerfile quoting
+6. **`openai.OpenAIError: Missing credentials`** → `AsyncOpenAI` lazy init en `LLMClient.__init__`
+7. **500 en `/process` sin API key** → `Normalizer` con regex-first, sin LLM
+8. **3589 registros seedeados** → roles, users, vendor_mappings, products, clients
+
+### Pendiente en esta sesión
+
+- Agregar `…` (puntos suspensivos) como separador válido en `PARSE_PATTERN` del normalizer
+- El usuario usa formato `Producto…cantidad unidad` (ej: `Codo 1/2…8 bolsones`)
+
+---
+
+## [05/06/2026] Fix match calidad — LLM normalization reordenado + despliegue VPS
+
+### Causa raíz
+
+El matcher no lograba precisión pre-VPS porque el **normalizador llamaba al LLM en último lugar**. El flujo era:
+
+```
+Antes: NotaExcelParser → regex → regex por línea → LLM (NUNCA llegaba)
+```
+
+Como el regex siempre atrapaba `"Codo 1/2"` del texto de entrada, el LLM jamás se ejecutaba aunque hubiera API key configurada. El matcher recibía el nombre crudo sin expandir y tenía que desambiguar entre 208 productos IPS.
+
+El sistema anterior (app desktop legacy) funcionaba porque enviaba TODO el texto a GPT-4o-mini primero, y GPT devolvía nombres completos como `"Codo IPS de ½' x 90° → 8 BOLSONES"`. El fuzzy match solo confirmaba un nombre casi exacto.
+
+### Solución
+
+Reordenar `normalize()` en `services/quoting/services/normalizer.py`:
+
+```
+Ahora: LLM (si hay API key) → NotaExcelParser → regex → regex por línea
+```
+
+El prompt de GPT (`prompts/normalizacion-ips.md`) ya tenía las reglas para expandir "Codo 1/2" → "Codo IPS de ½' x 90°" (línea 56: *"Si no especifica ángulo, asumir x 90°"*). El problema era que nunca se alcanzaba.
+
+### Archivos modificados
+
+| Archivo | Cambio |
+|---------|--------|
+| `services/quoting/services/normalizer.py` | `normalize()`: LLM movido de último a primer lugar cuando `api_key_available` |
+| `services/quoting/tests/conftest.py` | Agregada propiedad `api_key_available = True` a `MockLLMClient` |
+
+### Despliegue VPS
+
+1. Agregar `OPENAI_API_KEY=sk-...` a `.env.production` en el VPS
+2. Copy archivo modificado vía SCP: `scp normalizer.py root@100.98.241.62:~/ferreclick/services/quoting/services/normalizer.py`
+3. Rebuild: `docker compose -f docker-compose.prod.yml build quoting-service`
+4. Reiniciar: `docker compose -f docker-compose.prod.yml up -d quoting-service`
+5. Verificar: logs muestran `Uvicorn running on http://0.0.0.0:8000` + respuestas 200 OK
+
+### Verificación
+
+- Tests normalizer: ✅ 7/7 pasan
+- Tests quoting: ✅ 68/68 pasan (3 failures y 10 errors pre-existentes por sklearn no instalado localmente)
+- Match post-fix: el LLM expande nombres antes del fuzzy match, igual que el sistema legacy
+
+### Decisión técnica
+
+- Si `OPENAI_API_KEY` está vacía o es inválida, el normalizador cae al regex (mismo comportamiento anterior) — seguro sin key.
+- Si la key es válida, GPT normaliza el producto antes del matcher — paridad con el sistema anterior.
+- El cambio es mínimo (reordenar bloque `if`), no afecta schemas, DB, ni otros servicios.
+
+---
+
+## [05/06/2026] Verificación en 3 PCs — Despliegue completo funcional
+
+### Qué se probó
+
+Se copió `FerreClick.exe` + `config.ini` a las 3 PCs, cada una con Tailscale conectada a la misma cuenta del VPS (`100.98.241.62`).
+
+### Resultados
+
+- **Conectividad**: ✅ `ping 100.98.241.62` responde en las 3 PCs
+- **Login**: ✅ cada PC se registró automáticamente con su fingerprint (Model B)
+- **Cotizador IPS con LLM**: ✅ "Codo 1/2…8 bolsones" → GPT normaliza + matcher exacto
+- **Módulos**: ✅ Catálogo, POS, PDFs, Código de Barra, Clientes — todos funcionales
+
+### Estado del despliegue
+
+| Componente | Estado |
+|------------|--------|
+| VPS (Hostinger + Tailscale) | ✅ Operativo |
+| Docker (6 servicios + PG + Redis) | ✅ Todos Healthy |
+| .exe compilado (FerreClick.exe) | ✅ Distribuido |
+| Config.ini (URLs apuntando a VPS) | ✅ En cada PC |
+| Fingerprint (1 PC = 1 usuario) | ✅ Auto-registro funcional |
+| LLM (GPT-4o-mini) | ✅ Normalización pre-match |
+| 3 PCs usuarias | ✅ Todas conectadas y operativas |

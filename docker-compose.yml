@@ -143,7 +143,7 @@ services:
 
   docs-reader-service:
     build:
-      context: ./services/docs-reader
+      context: ./services/docs_reader
       dockerfile: Dockerfile
     ports:
       - "8005:8000"
@@ -160,7 +160,7 @@ services:
 
   docs-barcode-service:
     build:
-      context: ./services/docs-barcode
+      context: ./services/docs_barcode
       dockerfile: Dockerfile
     ports:
       - "8006:8000"

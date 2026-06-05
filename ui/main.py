@@ -1,5 +1,6 @@
 import ctypes
 import os
+import sys
 import tkinter as tk
 
 import customtkinter as ctk
@@ -15,6 +16,12 @@ if os.name == "nt":
         )
     except Exception:
         pass
+
+def _resource_path(relative: str) -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.join(sys._MEIPASS, relative)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), relative)
+
 
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -68,7 +75,7 @@ class App(ctk.CTk):
         self.title("Ferre Click — Sistema de Gestión")
         self.geometry("1280x820")
         self.resizable(False, False)
-        self.iconbitmap("image.ico")
+        self.iconbitmap(_resource_path("image.ico"))
         self.deiconify()
         self.client = ApiClient()
         self.container = ctk.CTkFrame(self)
